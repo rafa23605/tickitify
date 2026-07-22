@@ -1,5 +1,4 @@
-/** B2B marketing landing copy — final wording from ticketify-landing-spec.md (EN + CS).
- *  Trailing periods removed from headings / short marketing copy per design review. */
+/** B2B marketing landing copy — spec wording revised per marketing review (benefit-led, data-first). */
 export default {
   en: {
     landing: {
@@ -7,33 +6,38 @@ export default {
       hero: {
         headline1: 'Every ticket sold',
         headline2: 'has a source',
-        sub: 'Ticketify connects ticket sales with marketing analytics. Discover which campaigns, partners, and channels actually drive sales, and invest where it makes the most sense',
+        sub: 'Stop guessing which marketing sells tickets. Ticketify shows exactly where every order came from and helps you invest where your budget actually pays back.',
         ctaDemo: 'Book a Demo',
         ctaInterest: "I'm Interested in Ticketify"
       },
       dash: {
-        title: 'Sales overview', live: 'Live',
-        revenue: 'Revenue', tickets: 'Tickets', conversion: 'Conversion',
+        title: 'Where orders came from', live: 'Live',
+        revenue: 'Revenue', tickets: 'Tickets', count: 'tickets', conversion: 'Conversion',
         trend: 'Sales trend', channels: 'Marketing channels', partners: 'Partners'
       },
       problem: {
-        heading: "Most event organizers still don't know what actually drives ticket sales",
-        text1: 'You invest in Facebook, Instagram, newsletters, or partner promotions. Sales are coming in, but one fundamental question remains unanswered:',
-        question: 'Which marketing channel is actually working?',
-        text2: "Without data, it's difficult to allocate budgets effectively and scale your events with confidence"
+        heading: "You sell tickets. But you don't know what actually sells them.",
+        text1: "Every month you invest in ads, influencers, partners, or newsletters. Tickets are selling — but when it's time to split the marketing budget for the next event, you decide by gut feeling rather than data.",
+        strong: "Without the right data, you don't know what to repeat and what to stop funding."
       },
       solution: {
         heading: 'Ticketify shows you the journey behind every ticket sold.',
-        f1t: 'Marketing Analytics', f1: 'Find out which campaigns, partners, and marketing channels generate the most orders and revenue',
-        f2t: 'Trackable Sales Links', f2: 'Create unique links for individual campaigns, influencers, partners, and advertising platforms',
-        f3t: 'Modern Experience', f3: 'Fast and intuitive purchasing experience for attendees. Clear and user-friendly administration for organizers'
+        f1t: 'Know exactly what earns', f1: 'See every marketing channel by orders, revenue, and return on investment.',
+        f2t: 'Every link tells its story', f2: 'Create unique links for ads, influencers, partners, or newsletters and see their results instantly.',
+        f3t: 'More completed purchases', f3: 'A modern checkout increases conversion and simplifies managing the whole event.'
+      },
+      data: {
+        label: 'What your data looks like',
+        heading: 'Every channel at a glance',
+        punchPre: 'Within seconds you know',
+        punchHl: 'where to invest more next time'
       },
       how: {
         heading: "It's simpler than you think",
-        s1t: 'Create your event', s1: 'Set up your event with seating, prices, and capacity in minutes',
-        s2t: 'Generate tracking links', s2: 'Create custom tracking links for each of your marketing channels',
-        s3t: 'Sell tickets', s3: 'Share the links and sell through a fast, modern checkout',
-        s4t: 'Track your sources', s4: 'See exactly where every order is coming from'
+        s1t: 'Create your event in minutes', s1: 'Venue, prices, and capacity — no IT department needed.',
+        s2t: 'Create unique links for every channel', s2: 'For ads, influencers, partners, and newsletters.',
+        s3t: 'Share the links and start selling', s3: 'A fast, modern checkout increases completed purchases.',
+        s4t: 'Track what actually sells', s4: 'Every order is automatically attributed to the right source.'
       },
       midcta: {
         title: 'See what actually earns you money',
@@ -50,21 +54,25 @@ export default {
         sources: 'Sales sources', conversions: 'Conversions', roi: 'Best ROI'
       },
       why: {
+        heading: 'Traditional ticketing tells you how many. Ticketify tells you why.',
         oldTitle: 'Traditional Ticketing',
-        o1: 'You only see the number of tickets sold',
-        o2: "You don't know where customers came from",
-        o3: 'Limited marketing measurement capabilities',
-        o4: 'Complicated access to meaningful data',
+        o1: 'You sold 1,250 tickets.',
+        o2: "You don't know why.",
+        o3: "You don't know which ads work.",
+        o4: "You don't know where to invest next.",
         newTitle: 'Ticketify',
-        n1: 'Accurate sales attribution',
-        n2: 'Trackable marketing links',
-        n3: 'Clear and actionable analytics',
-        n4: 'Modern user experience'
+        n1: 'Facebook brought 487 tickets.',
+        n2: 'The newsletter delivered the highest ROI.',
+        n3: 'Partner A outsold Google Ads.',
+        n4: 'You know exactly where to raise the budget.',
+        mottoPre: "We don't just sell tickets.",
+        mottoHl: 'We help you sell more tickets.'
       },
       contact: {
-        heading: "I'm Interested in Ticketify",
+        heading: 'Stop guessing. Start measuring.',
+        sub: "In a short demo we'll show you where your sales come from and how to get more out of your marketing budget.",
         name: 'Name', org: 'Organization', email: 'Email', phone: 'Phone Number',
-        submit: 'Request a Platform Demo',
+        submit: 'Book a 30-min demo',
         thanksTitle: 'Thank you!', thanksText: "We'll get back to you within 24 hours.",
         protoNote: 'Prototype — the form does not send anything yet.'
       },
@@ -80,33 +88,38 @@ export default {
       hero: {
         headline1: 'Každá prodaná vstupenka',
         headline2: 'má svůj zdroj',
-        sub: 'Ticketify propojuje prodej vstupenek s marketingovou analytikou. Zjistěte, které kampaně, partneři a kanály vám reálně vydělávají — a investujte tam, kde to dává smysl',
+        sub: 'Přestaňte hádat, který marketing prodává vstupenky. Ticketify ukáže přesně, odkud přišla každá objednávka, a pomůže vám investovat tam, kde se rozpočet skutečně vrací.',
         ctaDemo: 'Domluvit demo',
         ctaInterest: 'Mám zájem o Ticketify'
       },
       dash: {
-        title: 'Přehled prodejů', live: 'Live',
-        revenue: 'Tržby', tickets: 'Vstupenky', conversion: 'Konverze',
+        title: 'Odkud přišly objednávky', live: 'Live',
+        revenue: 'Tržby', tickets: 'Vstupenky', count: 'vstupenek', conversion: 'Konverze',
         trend: 'Vývoj prodejů', channels: 'Marketingové kanály', partners: 'Partneři'
       },
       problem: {
-        heading: 'Většina pořadatelů dodnes neví, co jejich prodej vstupenek skutečně táhne',
-        text1: 'Sypete peníze do Facebooku, Instagramu, newsletterů nebo partnerských promo akcí. Vstupenky se prodávají, ale jedna zásadní otázka zůstává bez odpovědi:',
-        question: 'Který marketingový kanál vlastně funguje?',
-        text2: 'Bez dat se rozpočet rozděluje jen těžko — a škálovat akce s jistotou je skoro nemožné'
+        heading: 'Prodáváte vstupenky. Ale nevíte, co je skutečně prodává.',
+        text1: 'Každý měsíc investujete do reklam, influencerů, partnerů nebo newsletterů. Vstupenky se prodávají, ale když přijde čas rozdělit marketingový rozpočet na další akci, rozhodujete se spíš podle pocitu než podle dat.',
+        strong: 'Bez správných dat nevíte, co zopakovat a co přestat financovat.'
       },
       solution: {
         heading: 'Ticketify vám ukáže cestu za každou prodanou vstupenkou.',
-        f1t: 'Marketingová analytika', f1: 'Zjistěte, které kampaně, partneři a kanály přinášejí nejvíc objednávek a tržeb',
-        f2t: 'Sledovatelné prodejní odkazy', f2: 'Vytvářejte unikátní odkazy pro jednotlivé kampaně, influencery, partnery i reklamní platformy',
-        f3t: 'Moderní zážitek', f3: 'Rychlý a intuitivní nákup pro návštěvníky. Přehledná a jednoduchá správa pro pořadatele'
+        f1t: 'Přesně víte, co vydělává', f1: 'Každý marketingový kanál uvidíte podle počtu objednávek, tržeb i návratnosti investic.',
+        f2t: 'Každý odkaz má svůj příběh', f2: 'Vytvářejte unikátní odkazy pro reklamy, influencery, partnery nebo newslettery a okamžitě uvidíte jejich výsledky.',
+        f3t: 'Více dokončených nákupů', f3: 'Moderní nákupní proces zvyšuje konverzi a zjednodušuje správu celé akce.'
+      },
+      data: {
+        label: 'Jak vypadají vaše data',
+        heading: 'Každý kanál jako na dlani',
+        punchPre: 'Během několika sekund víte,',
+        punchHl: 'kam příště investovat více peněz'
       },
       how: {
         heading: 'Je to jednodušší, než si myslíte',
-        s1t: 'Vytvořte si akci', s1: 'Hala, ceny a kapacita — akci nastavíte během pár minut',
-        s2t: 'Vygenerujte odkazy', s2: 'Vlastní sledovací odkazy pro každý marketingový kanál',
-        s3t: 'Prodávejte vstupenky', s3: 'Sdílejte odkazy a prodávejte přes rychlou moderní pokladnu',
-        s4t: 'Sledujte zdroje', s4: 'Přesně vidíte, odkud vám objednávky chodí'
+        s1t: 'Vytvořte akci během několika minut', s1: 'Hala, ceny a kapacita — bez IT oddělení.',
+        s2t: 'Vytvořte unikátní odkazy pro každý kanál', s2: 'Pro reklamy, influencery, partnery i newslettery.',
+        s3t: 'Sdílejte odkazy a začněte prodávat', s3: 'Rychlá moderní pokladna zvyšuje dokončené nákupy.',
+        s4t: 'Sledujte, co skutečně prodává', s4: 'Každá objednávka se automaticky přiřadí ke správnému zdroji.'
       },
       midcta: {
         title: 'Zjistěte, co vám reálně vydělává',
@@ -123,21 +136,25 @@ export default {
         sources: 'Zdroje prodejů', conversions: 'Konverze', roi: 'Nejlepší ROI'
       },
       why: {
+        heading: 'Běžný ticketing vám řekne kolik. Ticketify vám řekne proč.',
         oldTitle: 'Běžný ticketing',
-        o1: 'Vidíte jen počet prodaných vstupenek',
-        o2: 'Nevíte, odkud zákazníci přišli',
-        o3: 'Omezené možnosti měření marketingu',
-        o4: 'Komplikovaný přístup k užitečným datům',
+        o1: 'Prodali jste 1 250 vstupenek.',
+        o2: 'Nevíte proč.',
+        o3: 'Nevíte, které reklamy fungují.',
+        o4: 'Nevíte, kam investovat příště.',
         newTitle: 'Ticketify',
-        n1: 'Přesná atribuce prodejů',
-        n2: 'Sledovatelné marketingové odkazy',
-        n3: 'Přehledná a akční analytika',
-        n4: 'Moderní uživatelský zážitek'
+        n1: 'Facebook přinesl 487 vstupenek.',
+        n2: 'Newsletter přinesl nejvyšší ROI.',
+        n3: 'Partner A prodal více než Google Ads.',
+        n4: 'Přesně víte, kam zvýšit rozpočet.',
+        mottoPre: 'Neprodáváme jen vstupenky.',
+        mottoHl: 'Pomáháme prodávat více vstupenek.'
       },
       contact: {
-        heading: 'Mám zájem o Ticketify',
+        heading: 'Přestaňte hádat. Začněte měřit.',
+        sub: 'Během krátkého dema vám ukážeme, odkud přicházejí vaše prodeje a jak můžete z marketingového rozpočtu získat více.',
         name: 'Jméno', org: 'Organizace', email: 'E-mail', phone: 'Telefon',
-        submit: 'Vyžádat demo platformy',
+        submit: 'Rezervovat 30min demo',
         thanksTitle: 'Děkujeme!', thanksText: 'Ozveme se vám do 24 hodin.',
         protoNote: 'Prototyp — formulář zatím nic neodesílá.'
       },
