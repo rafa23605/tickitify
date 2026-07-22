@@ -17,17 +17,25 @@ useHead({
 
 /* — dashboard mockup data (numbers stay locale-formatted data, not translated) — */
 const CHANNELS = [
-  { name: 'Instagram', pct: 42, color: '#6366f1' },
-  { name: 'Facebook', pct: 27, color: '#0ea5e9' },
-  { name: 'Newsletter', pct: 18, color: '#10b981' },
-  { name: 'Partneři', pct: 13, color: '#f59e0b', nameEn: 'Partners' }
+  { name: 'Facebook', count: 438, pct: 100, color: '#6366f1' },
+  { name: 'Newsletter', count: 282, pct: 64, color: '#10b981' },
+  { name: 'Instagram', count: 91, pct: 21, color: '#0ea5e9' },
+  { name: 'Partner', count: 66, pct: 15, color: '#f59e0b' }
 ]
-const chName = (c: typeof CHANNELS[number]) => (lang.value === 'en' && c.nameEn ? c.nameEn : c.name)
+const chName = (c: typeof CHANNELS[number]) => c.name
 
 /* sparkline for the sales trend (viewBox 0 0 100 34) */
 const TREND = '0,30 9,27 18,28 27,22 36,24 45,18 54,19 63,13 72,15 81,9 90,10 100,4'
 
-const PROBLEM_CHANNELS = ['Facebook', 'Instagram', 'Newsletter', 'Partneři']
+/* — "what your data looks like" fake dashboard — */
+const DATA_CARDS = [
+  { name: 'Facebook Ads', n: '248', rev: '234 000 Kč', roi: 'ROI 6,8×', up: true },
+  { name: 'Instagram', n: '37', rev: '29 000 Kč', roi: 'ROI 0,9×', up: false },
+  { name: 'Newsletter', n: '341', rev: '312 000 Kč', roi: 'ROI ∞', up: true },
+  { name: 'Partner A', n: '87', rev: '78 000 Kč', roi: 'ROI 4,2×', up: true }
+]
+
+const PROBLEM_CHANNELS = ['Facebook Ads', 'Instagram', 'Google Ads', 'Partner', 'Influencer', 'Newsletter']
 
 /* — contact form (prototype) — */
 const form = reactive({ name: '', org: '', email: '', phone: '' })
@@ -96,13 +104,6 @@ onMounted(() => {
             <a href="#kontakt" class="btn btn-pri">{{ t('landing.hero.ctaDemo') }}</a>
             <a href="#kontakt" class="btn btn-sec">{{ t('landing.hero.ctaInterest') }} →</a>
           </div>
-          <div class="hero-stats anim d4">
-            <div><b>3 412</b><span>{{ t('landing.dash.tickets') }} / 30 dní</span></div>
-            <i />
-            <div><b>6,1×</b><span>{{ t('landing.analytics.roi') }}</span></div>
-            <i />
-            <div><b>4,8 %</b><span>{{ t('landing.dash.conversion') }}</span></div>
-          </div>
         </div>
 
         <!-- floating dashboard composition -->
@@ -125,14 +126,14 @@ onMounted(() => {
               <div v-for="c in CHANNELS" :key="c.name" class="vch">
                 <span class="vch-name">{{ chName(c) }}</span>
                 <span class="vch-bar"><i :style="{ width: c.pct + '%', background: c.color }" /></span>
-                <span class="vch-pct">{{ c.pct }} %</span>
+                <span class="vch-pct">{{ c.count }} {{ t('landing.dash.count') }}</span>
               </div>
             </div>
           </div>
           <div class="vcard vcard-rev">
             <p class="vsub">{{ t('landing.dash.revenue') }}</p>
-            <p class="vbig">1 248 400 Kč</p>
-            <p class="vdelta">▲ +18 %</p>
+            <p class="vbig">748 000 Kč</p>
+            <p class="vdelta">ROI 5,2×</p>
           </div>
           <div class="vcard vcard-src">
             <span class="vsrc-ico">🔗</span>
@@ -151,11 +152,13 @@ onMounted(() => {
       <div class="narrow">
         <h2 class="h2">{{ t('landing.problem.heading') }}</h2>
         <p class="lead">{{ t('landing.problem.text1') }}</p>
-        <p class="problem-q"><mark>{{ t('landing.problem.question') }}</mark></p>
-        <div class="chips">
-          <span v-for="ch in PROBLEM_CHANNELS" :key="ch" class="chip">{{ ch }} → <b>?</b></span>
+        <div class="unknowns">
+          <div v-for="ch in PROBLEM_CHANNELS" :key="ch" class="unk">
+            <p class="unk-name">{{ ch }}</p>
+            <p class="unk-q">?</p>
+          </div>
         </div>
-        <p class="lead">{{ t('landing.problem.text2') }}</p>
+        <p class="problem-strong">{{ t('landing.problem.strong') }}</p>
       </div>
     </section>
 
@@ -186,6 +189,23 @@ onMounted(() => {
             <p>{{ t('landing.solution.f3') }}</p>
           </article>
         </div>
+      </div>
+    </section>
+
+    <!-- ======= what your data looks like ======= -->
+    <section id="data" class="sect">
+      <div class="wide">
+        <p class="kicker kicker-ink center-k" data-reveal><span class="kicker-dot" />{{ t('landing.data.label') }}</p>
+        <h2 class="h2 center" data-reveal>{{ t('landing.data.heading') }}</h2>
+        <div class="dgrid">
+          <article v-for="d in DATA_CARDS" :key="d.name" class="dcard" data-reveal>
+            <p class="dcard-name">{{ d.name }}</p>
+            <p class="dcard-big">{{ d.n }} <span>{{ t('landing.dash.count') }}</span></p>
+            <p class="dcard-rev">{{ d.rev }}</p>
+            <span class="roi" :class="d.up ? 'roi-up' : 'roi-dn'">{{ d.roi }}</span>
+          </article>
+        </div>
+        <p class="punch" data-reveal>{{ t('landing.data.punchPre') }} <b>{{ t('landing.data.punchHl') }}</b>.</p>
       </div>
     </section>
 
@@ -266,15 +286,21 @@ onMounted(() => {
     <!-- ======= 6 · WHY ======= -->
     <section id="proc" class="sect">
       <div class="wide">
-        <h2 class="h2 center" data-reveal>{{ t('landing.nav.why') }}</h2>
+        <h2 class="h2 center" data-reveal>{{ t('landing.why.heading') }}</h2>
         <div class="compare">
           <article class="cmp cmp-old" data-reveal>
             <h3>{{ t('landing.why.oldTitle') }}</h3>
-            <p v-for="n in 4" :key="n" class="cmp-row">
+            <p class="cmp-row">
+              <span class="v">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+              </span>
+              {{ t('landing.why.o1') }}
+            </p>
+            <p v-for="n in 3" :key="n" class="cmp-row">
               <span class="x">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
               </span>
-              {{ t(`landing.why.o${n}`) }}
+              {{ t(`landing.why.o${n + 1}`) }}
             </p>
           </article>
           <article class="cmp cmp-new" data-reveal>
@@ -287,6 +313,7 @@ onMounted(() => {
             </p>
           </article>
         </div>
+        <p class="motto" data-reveal>{{ t('landing.why.mottoPre') }} <b>{{ t('landing.why.mottoHl') }}</b></p>
       </div>
     </section>
 
@@ -296,6 +323,7 @@ onMounted(() => {
         <div class="cta-band" data-reveal>
           <span class="band-blob band-blob-1" /><span class="band-blob band-blob-2" />
           <h2 class="h2 h2-inv">{{ t('landing.contact.heading') }}</h2>
+          <p class="band-sub">{{ t('landing.contact.sub') }}</p>
 
           <form v-if="!submitted" class="form" @submit.prevent="submit">
             <div class="form-grid">
@@ -439,10 +467,6 @@ onMounted(() => {
 @media (min-width: 1024px) { .hero-inner { grid-template-columns: 1.02fr 0.98fr; align-items: center; padding-top: 5.4rem; padding-bottom: 4.4rem; } }
 .hero-sub { max-width: 32rem; margin: 1.3rem 0 0; color: var(--mut); font-size: 1.1rem; }
 .hero-ctas { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 2rem; }
-.hero-stats { display: flex; align-items: center; gap: 1.4rem; margin-top: 2.4rem; }
-.hero-stats b { display: block; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
-.hero-stats span { font-size: 0.78rem; color: var(--mut); }
-.hero-stats i { width: 1px; height: 34px; background: var(--ring); }
 
 .anim { opacity: 0; transform: translateY(18px); animation: rise 0.65s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
 .d1 { animation-delay: 0.05s; }
@@ -469,7 +493,7 @@ onMounted(() => {
 .vsub { margin: 0 0 0.4rem; font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mut); font-weight: 600; }
 .vchart svg { display: block; width: 100%; height: 78px; border-radius: 10px; background: #f8fafc; }
 .vchannels { margin-top: 0.95rem; }
-.vch { display: grid; grid-template-columns: 6.2rem 1fr 2.6rem; align-items: center; gap: 0.6rem; padding: 0.3rem 0; }
+.vch { display: grid; grid-template-columns: 5.6rem 1fr auto; align-items: center; gap: 0.6rem; padding: 0.3rem 0; }
 .vch-name { font-size: 0.82rem; color: var(--ink); font-weight: 600; }
 .vch-bar { height: 8px; border-radius: 999px; background: #eef2f7; overflow: hidden; }
 .vch-bar i { display: block; height: 100%; border-radius: 999px; }
@@ -490,12 +514,14 @@ onMounted(() => {
 
 /* ————— problem ————— */
 .problem { position: relative; padding: 5.2rem 1.5rem 5.6rem; }
-.narrow { max-width: 780px; margin: 0 auto; text-align: center; }
-.problem-q { margin: 2rem 0 0; font-size: clamp(1.35rem, 2.8vw, 1.9rem); font-weight: 800; letter-spacing: -0.02em; }
-.problem-q mark { background: linear-gradient(transparent 52%, var(--pri-soft) 52%); color: var(--pri); padding: 0 0.2em; }
-.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; margin-top: 1.9rem; }
-.chip { border: 1.5px dashed #cbd5e1; border-radius: 999px; padding: 0.48rem 1.05rem; font-size: 0.9rem; color: var(--mut); background: #fff; }
-.chip b { color: var(--pri); }
+.narrow { max-width: 860px; margin: 0 auto; text-align: center; }
+.unknowns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem; margin-top: 2.1rem; }
+@media (min-width: 640px) { .unknowns { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1024px) { .unknowns { grid-template-columns: repeat(6, 1fr); } }
+.unk { border: 1.5px dashed #cbd5e1; border-radius: 16px; padding: 1rem 0.5rem 0.85rem; background: #fff; }
+.unk-name { margin: 0; font-size: 0.84rem; font-weight: 600; color: var(--mut); }
+.unk-q { margin: 0.35rem 0 0; font-size: 1.5rem; font-weight: 800; color: var(--pri); }
+.problem-strong { margin: 2rem auto 0; max-width: 36rem; font-size: 1.12rem; font-weight: 700; color: var(--ink); }
 
 /* ————— sections ————— */
 .sect { position: relative; padding: 5.2rem 1.5rem 5.8rem; }
@@ -503,6 +529,23 @@ onMounted(() => {
 .wide { max-width: 1160px; margin: 0 auto; position: relative; }
 .split { display: grid; gap: 3.2rem; }
 @media (min-width: 1024px) { .split { grid-template-columns: 1fr 1fr; align-items: center; } }
+
+/* ————— "what your data looks like" ————— */
+.center-k { display: flex; justify-content: center; }
+.dgrid { display: grid; grid-template-columns: 1fr; gap: 1rem; margin-top: 2.6rem; }
+@media (min-width: 640px) { .dgrid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1024px) { .dgrid { grid-template-columns: repeat(4, 1fr); } }
+.dcard { background: #fff; border: 1px solid var(--ring); border-radius: 18px; padding: 1.35rem 1.35rem 1.3rem; box-shadow: 0 14px 34px rgba(15, 23, 42, 0.06); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.dcard:hover { transform: translateY(-4px); box-shadow: 0 22px 46px rgba(15, 23, 42, 0.1); }
+.dcard-name { margin: 0; font-size: 0.88rem; font-weight: 700; color: var(--mut); }
+.dcard-big { margin: 0.55rem 0 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; }
+.dcard-big span { font-size: 0.78rem; font-weight: 600; color: var(--mut); letter-spacing: 0; }
+.dcard-rev { margin: 0.15rem 0 0; font-size: 0.98rem; font-weight: 700; }
+.roi { display: inline-flex; align-items: center; margin-top: 0.8rem; font-size: 0.8rem; font-weight: 800; padding: 0.28rem 0.75rem; border-radius: 999px; }
+.roi-up { background: var(--mint-soft); color: #059669; }
+.roi-dn { background: #fee2e2; color: #dc2626; }
+.punch { margin: 2.4rem auto 0; max-width: 40rem; text-align: center; font-size: 1.15rem; font-weight: 700; }
+.punch b { color: var(--pri); }
 
 /* ————— feature cards ————— */
 .feats { display: grid; gap: 1.3rem; margin-top: 3rem; }
@@ -577,6 +620,9 @@ onMounted(() => {
 .cmp-old { background: #f8fafc; border: 1.5px dashed #cbd5e1; color: var(--mut); }
 .cmp-old h3 { color: var(--mut); }
 .cmp-old .x { background: #fee2e2; color: #dc2626; }
+.cmp-old .v { background: var(--mint-soft); color: #059669; }
+.motto { margin: 2.6rem auto 0; max-width: 44rem; text-align: center; font-size: clamp(1.25rem, 2.4vw, 1.6rem); font-weight: 800; letter-spacing: -0.015em; }
+.motto b { color: var(--pri); }
 .cmp-new { background: #fff; border: 1.5px solid var(--pri); box-shadow: 0 24px 55px rgba(99, 102, 241, 0.16); color: var(--ink); }
 .cmp-new h3 { color: var(--pri); }
 .cmp-new .v { background: var(--mint-soft); color: #059669; }
@@ -614,6 +660,7 @@ onMounted(() => {
 .band-blob { position: absolute; border-radius: 999px; filter: blur(50px); opacity: 0.4; }
 .band-blob-1 { width: 300px; height: 300px; background: #a5b4fc; top: -110px; right: -70px; }
 .band-blob-2 { width: 240px; height: 240px; background: #4338ca; bottom: -100px; left: -60px; }
+.band-sub { position: relative; margin: 0.9rem auto 0; max-width: 38rem; text-align: center; color: rgba(255, 255, 255, 0.85); font-size: 1.02rem; }
 .form { position: relative; max-width: 620px; margin: 2.2rem auto 0; }
 .form-grid { display: grid; gap: 1rem; }
 @media (min-width: 640px) { .form-grid { grid-template-columns: 1fr 1fr; } }
