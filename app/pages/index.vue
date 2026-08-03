@@ -131,7 +131,7 @@ const columns = computed<TableColumn<RecentOrder>[]>(() => [
 
       <UDashboardToolbar>
         <template #left>
-          <UPopover>
+          <UPopover :content="{ align: 'start', sideOffset: 8 }">
             <UButton
               icon="i-lucide-calendar"
               :label="rangeLabel"
