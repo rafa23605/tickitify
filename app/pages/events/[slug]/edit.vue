@@ -103,7 +103,7 @@ const save = () => {
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-6xl pb-32">
+      <div class="w-full pb-32">
         <UBreadcrumb
           :items="[
             { label: t('edit.breadcrumbEvents'), icon: 'i-lucide-ticket', to: '/events' },

@@ -171,7 +171,7 @@ const createCampaign = () => {
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-6xl pb-24">
+      <div class="w-full pb-24">
         <UBreadcrumb
           :items="[
             { label: t('workspace.breadcrumbEvents'), icon: 'i-lucide-ticket', to: '/events' },

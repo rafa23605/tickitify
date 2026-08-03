@@ -498,7 +498,7 @@ const prefill = () => {
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-6xl pb-24">
+      <div class="w-full pb-24">
 
         <UStepper v-model="step" :items="steps" size="sm" class="w-full mb-8" />
 

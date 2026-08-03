@@ -65,29 +65,34 @@ const wizardSteps = computed(() => [
           />
         </template>
       </UDashboardNavbar>
-    </template>
 
-    <template #body>
-      <!-- ════ STATE A · active season ════ -->
-      <div v-if="demoState === 'season'" class="mx-auto w-full max-w-4xl">
-        <div class="flex items-center justify-between gap-4">
+      <UDashboardToolbar v-if="demoState === 'season'">
+        <template #left>
           <UTabs
             v-model="tab"
             :items="tabItems"
             :content="false"
             color="primary"
-            variant="link"
+            variant="pill"
+            size="sm"
           />
+        </template>
+        <template #right>
           <p class="hidden sm:block text-sm text-muted shrink-0">{{ t('events.thisWeek', { n: 2 }) }}</p>
-        </div>
+        </template>
+      </UDashboardToolbar>
+    </template>
 
-        <section class="flex flex-col gap-3 mt-6" aria-label="Your events">
+    <template #body>
+      <!-- ════ STATE A · active season ════ -->
+      <div v-if="demoState === 'season'" class="w-full">
+        <section class="flex flex-col gap-3" aria-label="Your events">
           <EventRow v-for="ev in visible" :key="ev.slug" :event="ev" />
         </section>
       </div>
 
       <!-- ════ STATE B · first login, no events ════ -->
-      <div v-else class="mx-auto w-full max-w-4xl">
+      <div v-else class="w-full">
         <UPageCard variant="outline" :ui="{ container: 'py-12' }">
           <UEmpty
             icon="i-lucide-calendar-plus"

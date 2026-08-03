@@ -10,6 +10,7 @@ export default {
       docTitle: 'Home',
       newEvent: 'New event',
 
+      range7: 'Last 7 days',
       range14: 'Last 14 days',
       range30: 'Last 30 days',
       rangeSeason: 'Whole season',
@@ -41,6 +42,7 @@ export default {
       docTitle: 'Přehled',
       newEvent: 'Nová událost',
 
+      range7: 'Posledních 7 dní',
       range14: 'Posledních 14 dní',
       range30: 'Posledních 30 dní',
       rangeSeason: 'Celá sezóna',

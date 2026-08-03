@@ -126,7 +126,7 @@ const notFoundActions = computed(() => [
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-4xl">
+      <div class="w-full">
         <template v-if="series">
           <UBreadcrumb
             :items="[

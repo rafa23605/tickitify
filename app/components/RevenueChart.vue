@@ -78,7 +78,7 @@ const tooltipX = computed(() => Math.min(88, Math.max(12, hoverX.value)))
 <template>
   <div class="w-full">
     <div
-      class="relative h-60 w-full"
+      class="relative h-64 sm:h-80 lg:h-96 w-full"
       @mousemove="onMove"
       @mouseleave="hover = null"
     >
@@ -140,16 +140,16 @@ const tooltipX = computed(() => Math.min(88, Math.max(12, hoverX.value)))
             top: tooltipBelow ? `${hoverY}%` : `calc(${hoverY}% - 10px)`
           }"
         >
-          <div class="rounded bg-default ring ring-default shadow px-2 py-1 text-xs whitespace-nowrap">
-            <span class="font-semibold text-highlighted tabular-nums">{{ hoverPoint.value.toLocaleString('cs-CZ') }} Kč</span>
-            <span class="text-muted ml-1.5">{{ hoverPoint.label }}</span>
+          <div class="rounded-md bg-default ring ring-default shadow-md px-2.5 py-1.5 text-sm whitespace-nowrap">
+            <span class="text-muted">{{ hoverPoint.label }}:</span>
+            <span class="font-semibold text-highlighted tabular-nums ml-1">{{ hoverPoint.value.toLocaleString('cs-CZ') }} Kč</span>
           </div>
         </div>
       </template>
     </div>
 
     <!-- x-axis labels -->
-    <div class="flex justify-between mt-2 text-xs text-dimmed tabular-nums">
+    <div class="flex justify-between mt-2 pb-3 px-4 sm:px-6 text-xs text-dimmed tabular-nums">
       <span v-for="(l, i) in axisLabels" :key="`${l}-${i}`">{{ l }}</span>
     </div>
   </div>

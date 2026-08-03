@@ -90,7 +90,7 @@ const emptyActions = computed(() => [
     </template>
 
     <template #body>
-      <div class="mx-auto w-full max-w-4xl">
+      <div class="w-full">
         <template v-if="series.length">
           <p class="text-sm text-muted">{{ t('series.description') }}</p>
 
