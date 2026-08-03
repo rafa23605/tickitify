@@ -162,16 +162,17 @@ const notFoundActions = computed(() => [
                   :content="false"
                   color="primary"
                   size="sm"
-                  class="w-full mt-2"
+                  class="w-fit mt-2"
                 />
 
-                <div class="mt-4">
+                <div class="mt-6 flex justify-center">
                   <SeatMapEditor
                     :sector="sector"
                     :assignments="{}"
                     :styles="{}"
                     :selected="selectedSeats"
                     :is-locked="isLocked"
+                    size="lg"
                     @toggle-seat="toggleSeat"
                     @toggle-row="toggleRow"
                     @locked-click="onLockedClick"
@@ -182,7 +183,7 @@ const notFoundActions = computed(() => [
               <USeparator class="my-4" />
 
               <!-- legend -->
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+              <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted">
                 <span class="flex items-center gap-1.5">
                   <span class="size-4 rounded bg-elevated" /> {{ t('series.legendFree') }}
                 </span>
@@ -190,7 +191,7 @@ const notFoundActions = computed(() => [
                   <span class="size-4 rounded bg-elevated ring-2 ring-primary ring-offset-1 ring-offset-(--ui-bg)" /> {{ t('series.legendSelected') }}
                 </span>
                 <span class="flex items-center gap-1.5">
-                  <span class="size-4 rounded bg-primary/10 text-primary flex items-center justify-center text-[9px] font-semibold">A</span>
+                  <span class="size-4 rounded bg-primary/10 text-primary flex items-center justify-center"><UIcon name="i-lucide-lock" class="size-2.5" /></span>
                   {{ t('series.legendMembership') }}
                 </span>
               </div>

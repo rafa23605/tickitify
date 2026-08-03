@@ -27,7 +27,11 @@ const props = defineProps<{
   selected: Record<string, true>
   /** optional: marks seats locked in edit mode */
   isLocked?: (seatKey: string, row: number, seat: number) => SeatLock
+  /** cell scale — 'lg' for roomy screens (membership picker), default compact */
+  size?: 'md' | 'lg'
 }>()
+
+const cellClass = computed(() => (props.size === 'lg' ? 'size-8 rounded-md text-xs' : 'size-6 rounded text-[10px]'))
 
 const emit = defineEmits<{
   toggleSeat: [seatKey: string]
@@ -66,7 +70,7 @@ const seatClass = (r: number, s: number) => {
 const seatLetter = (r: number, s: number) => {
   const lock = lockOf(r, s)
   if (lock === 'sold') return '·'
-  if (lock === 'membership') return 'A'
+  if (lock === 'membership') return ''
   const t = props.assignments[seatKey(r, s)]
   return t ? (props.styles[t]?.letter ?? '') : ''
 }
@@ -94,13 +98,18 @@ const seatLetter = (r: number, s: number) => {
         v-for="s in sector.seats"
         :key="s"
         type="button"
-        class="size-6 shrink-0 rounded flex items-center justify-center text-[10px] font-semibold transition-all"
-        :class="seatClass(r - 1, s - 1)"
+        class="shrink-0 flex items-center justify-center font-semibold transition-all"
+        :class="[cellClass, seatClass(r - 1, s - 1)]"
         :aria-label="`Seat ${rowLabel(r - 1)}-${s}`"
         :aria-pressed="!!selected[seatKey(r - 1, s - 1)]"
         @click="onSeatClick(r - 1, s - 1)"
       >
-        {{ seatLetter(r - 1, s - 1) }}
+        <UIcon
+          v-if="lockOf(r - 1, s - 1) === 'membership'"
+          name="i-lucide-lock"
+          :class="size === 'lg' ? 'size-3.5' : 'size-3'"
+        />
+        <template v-else>{{ seatLetter(r - 1, s - 1) }}</template>
       </button>
     </div>
   </div>
