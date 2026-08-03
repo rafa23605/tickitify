@@ -19,6 +19,9 @@ import forgot from './ns/forgot'
 import reset from './ns/reset'
 import store from './ns/store'
 import landing from './ns/landing'
+import dashboard from './ns/dashboard'
+import series from './ns/series'
+import storeSeries from './ns/storeSeries'
 
 export type Lang = 'cs' | 'en'
 type Dict = Record<string, any>
@@ -29,6 +32,12 @@ const en: Dict = {
     orgShort: 'Volleyball Federation'
   },
   nav: {
+    dashboard: 'Home',
+    events: 'Events',
+    series: 'Event series',
+    settings: 'Settings',
+    storefront: 'Storefront',
+    search: 'Search…',
     accountSettings: 'Account settings',
     payouts: 'Payouts',
     signOut: 'Sign out',
@@ -83,6 +92,12 @@ const cs: Dict = {
     orgShort: 'Volejbalový svaz'
   },
   nav: {
+    dashboard: 'Přehled',
+    events: 'Události',
+    series: 'Série událostí',
+    settings: 'Nastavení',
+    storefront: 'Obchod',
+    search: 'Hledat…',
     accountSettings: 'Nastavení účtu',
     payouts: 'Výplaty',
     signOut: 'Odhlásit se',
@@ -135,7 +150,8 @@ const cs: Dict = {
 // own top-level key(s) under the matching language and is merged in here.
 const nsPacks = [
   sales, workspace, campaign, wizard, edit, payouts, preview,
-  overview, funnel, settings, account, invite, forgot, reset, store, landing
+  overview, funnel, settings, account, invite, forgot, reset, store, landing,
+  dashboard, series, storeSeries
 ]
 for (const pack of nsPacks) {
   Object.assign(en, pack.en)

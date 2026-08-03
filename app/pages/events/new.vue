@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { CalendarDate, Time } from '@internationalized/date'
-import type { SeatingSector, SeatStyle } from '~/components/SeatMapEditor.vue'
+import type { SeatingSector, SeatLock, SeatStyle } from '~/components/SeatMapEditor.vue'
+
+definePageMeta({ layout: 'dashboard' })
 
 const t = useT()
 useHead({ title: t('wizard.docTitle') })
@@ -12,6 +14,25 @@ const route = useRoute()
 const adminEvents = useAdminEvents()
 const draftSlug = computed(() => (route.query.draft ? String(route.query.draft) : null))
 const draftEvent = computed(() => (draftSlug.value ? adminEvents.value.find(e => e.slug === draftSlug.value) : null))
+
+/* ——— series context: an event created inside a series inherits its venue and
+   keeps membership-locked seats (abonementy) out of regular sale ——— */
+const allSeries = useSeries()
+/** query param wins; a resumed series draft carries its own series even without the param */
+const seriesSlug = computed(() => (route.query.series ? String(route.query.series) : draftEvent.value?.series ?? null))
+const series = computed(() => (seriesSlug.value ? allSeries.value.find(s => s.slug === seriesSlug.value) ?? null : null))
+/** seat keys (`sectorId:row:seat`) locked by the series' season memberships */
+const lockedKeys = computed(() => (series.value ? membershipLockedKeys(series.value) : new Set<string>()))
+const seatLockOf = computed(() =>
+  series.value
+    ? (key: string): SeatLock => (lockedKeys.value.has(key) ? 'membership' : null)
+    : undefined
+)
+const onLockedClick = (kind: Exclude<SeatLock, null>) => {
+  if (kind === 'membership') {
+    toast.add({ title: t('series.membershipSeatToast'), description: t('series.membershipSeatToastDesc'), icon: 'i-lucide-lock', color: 'warning' })
+  }
+}
 
 /* ——— ops-seeded venue master data: halls across Czechia (organizers never create venues) ——— */
 interface StandingSector { id: string, name: string, max: number }
@@ -84,6 +105,13 @@ watch(() => form.venueId, () => {
   form.seatAssignments = {}
   form.standingConfig = {}
 })
+
+/* series mode: the venue comes from the series and cannot be changed */
+if (series.value) {
+  const seriesVenueName = series.value.venue
+  const seriesVenue = venues.find(v => v.name === seriesVenueName)
+  if (seriesVenue) form.venueId = seriesVenue.id
+}
 
 /* ——— ticket types ——— */
 let typeSeq = 1
@@ -182,10 +210,17 @@ const selCount = computed(() => Object.keys(selectedSeats).length)
 const sectorAssigned = (sectorId: string) =>
   Object.keys(form.seatAssignments).filter(k => k.startsWith(sectorId + ':')).length
 
+/** membership-locked seats in a sector — excluded from assignable totals */
+const sectorLocked = (sectorId: string) => {
+  let n = 0
+  for (const k of lockedKeys.value) if (k.startsWith(sectorId + ':')) n++
+  return n
+}
+
 const railStatus = (s: { id: string }) => {
   const seating = venue.value?.seating.find(x => x.id === s.id)
   if (seating) {
-    const left = seating.rows * seating.seats - sectorAssigned(s.id)
+    const left = seating.rows * seating.seats - sectorLocked(s.id) - sectorAssigned(s.id)
     return left === 0 ? t('wizard.railDone') : t('wizard.railLeft', { n: left.toLocaleString('cs-CZ') })
   }
   const cfg = form.standingConfig[s.id]
@@ -199,6 +234,8 @@ const toggleSeat = (key: string) => {
 
 const toggleRow = (sector: SeatingSector, rowIndex: number) => {
   const keys = Array.from({ length: sector.seats }, (_, s) => `${sector.id}:${rowIndex}:${s}`)
+    .filter(k => !lockedKeys.value.has(k))
+  if (!keys.length) return
   const allSelected = keys.every(k => selectedSeats[k])
   for (const k of keys) {
     if (allSelected) delete selectedSeats[k]
@@ -210,7 +247,7 @@ const selectUnassigned = (sector: SeatingSector) => {
   for (let r = 0; r < sector.rows; r++) {
     for (let s = 0; s < sector.seats; s++) {
       const key = `${sector.id}:${r}:${s}`
-      if (!form.seatAssignments[key]) selectedSeats[key] = true
+      if (!form.seatAssignments[key] && !lockedKeys.value.has(key)) selectedSeats[key] = true
     }
   }
 }
@@ -218,7 +255,8 @@ const selectUnassigned = (sector: SeatingSector) => {
 const selectAll = (sector: SeatingSector) => {
   for (let r = 0; r < sector.rows; r++) {
     for (let s = 0; s < sector.seats; s++) {
-      selectedSeats[`${sector.id}:${r}:${s}`] = true
+      const key = `${sector.id}:${r}:${s}`
+      if (!lockedKeys.value.has(key)) selectedSeats[key] = true
     }
   }
 }
@@ -234,14 +272,17 @@ const addRange = () => {
   if (!sector || rangeFrom.value === undefined || rangeTo.value === undefined) return
   const [a, b] = [Math.min(rangeFrom.value, rangeTo.value), Math.max(rangeFrom.value, rangeTo.value)]
   for (let r = a; r <= b; r++) {
-    for (let s = 0; s < sector.seats; s++) selectedSeats[`${sector.id}:${r}:${s}`] = true
+    for (let s = 0; s < sector.seats; s++) {
+      const key = `${sector.id}:${r}:${s}`
+      if (!lockedKeys.value.has(key)) selectedSeats[key] = true
+    }
   }
 }
 
 const applyAssignment = () => {
   if (!assignTypeId.value) return
   for (const key of Object.keys(selectedSeats)) {
-    form.seatAssignments[key] = assignTypeId.value
+    if (!lockedKeys.value.has(key)) form.seatAssignments[key] = assignTypeId.value
   }
   clearSelection()
 }
@@ -345,24 +386,24 @@ const next = () => {
 const discardOpen = ref(false)
 const leaveWizard = () => {
   discardOpen.value = false
-  navigateTo('/')
+  navigateTo('/events')
 }
 /* on step 1 nothing is saved yet → confirm discard;
    step 2+ (or an existing draft) is already saved → leave with a toast */
 const requestClose = () => {
   if (draftSlug.value) {
     toast.add({ title: t('wizard.savedToDrafts'), icon: 'i-lucide-save', color: 'neutral' })
-    navigateTo('/')
+    navigateTo('/events')
   } else if (step.value === 0) {
     discardOpen.value = true
   } else {
     toast.add({ title: t('wizard.savedToDrafts'), icon: 'i-lucide-save', color: 'neutral' })
-    navigateTo('/')
+    navigateTo('/events')
   }
 }
 const back = () => {
   if (step.value > 0) step.value--
-  else if (draftSlug.value) navigateTo('/')
+  else if (draftSlug.value) navigateTo('/events')
   else discardOpen.value = true
 }
 
@@ -373,7 +414,7 @@ const confirmDeleteDraft = () => {
   adminEvents.value = adminEvents.value.filter(e => e.slug !== draftSlug.value)
   deleteDraftOpen.value = false
   toast.add({ title: t('wizard.draftDeleted'), description: title ? t('wizard.draftDeletedDesc', { title }) : undefined, icon: 'i-lucide-trash-2', color: 'neutral' })
-  navigateTo('/')
+  navigateTo('/events')
 }
 
 /* prefill the title so the organizer sees which draft they're resuming */
@@ -384,7 +425,7 @@ const goTo = (s: number) => { step.value = s }
 
 const publish = () => {
   toast.add({ title: t('wizard.eventPublished'), description: t('wizard.eventPublishedDesc', { title: form.title }), icon: 'i-lucide-check-circle', color: 'success' })
-  navigateTo('/')
+  navigateTo('/events')
 }
 
 /* ——— prototype-only: prefill demo data ——— */
@@ -417,6 +458,8 @@ const prefill = () => {
     paint(b!.id, b!.rows, b!.seats, r => (r < 5 ? 't2' : 't3'))
     paint(south!.id, south!.rows, south!.seats, r => (r < 3 ? 't3' : 't4'))
     paint(balc!.id, balc!.rows, balc!.seats, r => (r < 4 ? 't3' : 't4'))
+    // series mode: membership-locked seats can never receive a ticket type
+    for (const key of lockedKeys.value) delete assignments[key]
     form.seatAssignments = assignments
     form.standingConfig = { 'kr-floor': { typeId: 't2', capacity: 600 } }
     activeSectorId.value = 'kr-a'
@@ -427,17 +470,21 @@ const prefill = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-muted">
-    <AppHeader />
-
-    <UContainer class="max-w-6xl pb-24">
-      <UPageHeader
-        :headline="t('wizard.headline')"
-        :title="draftSlug ? t('wizard.titleContinue') : t('wizard.titleCreate')"
-        :description="draftSlug ? t('wizard.descContinue') : t('wizard.descCreate')"
-        :ui="{ root: 'border-none py-8' }"
-      >
-        <template #links>
+  <UDashboardPanel id="event-new">
+    <template #header>
+      <UDashboardNavbar :title="draftSlug ? t('wizard.titleContinue') : t('wizard.titleCreate')">
+        <template #leading>
+          <UDashboardSidebarCollapse />
+        </template>
+        <template v-if="series" #trailing>
+          <UBadge
+            color="primary"
+            variant="subtle"
+            icon="i-lucide-layers"
+            :label="t('series.wizardBadge', { name: series.name })"
+          />
+        </template>
+        <template #right>
           <UButton
             icon="i-lucide-x"
             color="neutral"
@@ -447,580 +494,591 @@ const prefill = () => {
             @click="requestClose"
           />
         </template>
-      </UPageHeader>
+      </UDashboardNavbar>
+    </template>
 
-      <UStepper v-model="step" :items="steps" size="sm" class="w-full mb-8" />
+    <template #body>
+      <div class="mx-auto w-full max-w-6xl pb-24">
 
-      <!-- ════ Step 1 · Details ════ -->
-      <div v-if="step === 0" class="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
-        <div class="flex flex-col gap-6 min-w-0">
-          <UPageCard variant="outline">
-            <div class="flex flex-col gap-6">
-              <UFormField :label="t('wizard.eventTitle')" required :help="t('wizard.eventTitleHelp')">
-                <UInput v-model="form.title" size="lg" :placeholder="t('wizard.eventTitlePlaceholder')" class="w-full" />
+        <UStepper v-model="step" :items="steps" size="sm" class="w-full mb-8" />
+
+        <!-- ════ Step 1 · Details ════ -->
+        <div v-if="step === 0" class="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
+          <div class="flex flex-col gap-6 min-w-0">
+            <UPageCard variant="outline">
+              <div class="flex flex-col gap-6">
+                <UFormField :label="t('wizard.eventTitle')" required :help="t('wizard.eventTitleHelp')">
+                  <UInput v-model="form.title" size="lg" :placeholder="t('wizard.eventTitlePlaceholder')" class="w-full" />
+                </UFormField>
+
+                <UFormField :label="t('wizard.description')">
+                  <UTextarea v-model="form.description" :rows="4" :placeholder="t('wizard.descriptionPlaceholder')" class="w-full" />
+                </UFormField>
+
+                <div class="grid sm:grid-cols-2 gap-6">
+                  <UFormField :label="t('wizard.starts')" required :help="t('wizard.startsHelp')">
+                    <div class="flex gap-2">
+                      <UInputDate v-model="form.startDate" locale="cs-CZ" class="flex-1" />
+                      <UInputTime v-model="form.startTime" locale="cs-CZ" class="w-24" />
+                    </div>
+                  </UFormField>
+                  <UFormField :label="t('wizard.ends')" required>
+                    <div class="flex gap-2">
+                      <UInputDate v-model="form.endDate" locale="cs-CZ" class="flex-1" />
+                      <UInputTime v-model="form.endTime" locale="cs-CZ" class="w-24" />
+                    </div>
+                  </UFormField>
+                </div>
+              </div>
+            </UPageCard>
+
+            <UPageCard
+              variant="outline"
+              :title="t('wizard.venue')"
+              :description="t('wizard.venueDesc')"
+            >
+              <UFormField :label="t('wizard.venueQuestion')" required class="mt-2" :help="series ? t('series.wizardVenueLocked') : undefined">
+                <USelectMenu
+                  v-model="form.venueId"
+                  :items="venueItems"
+                  value-key="value"
+                  :placeholder="t('wizard.venuePlaceholder')"
+                  icon="i-lucide-search"
+                  size="lg"
+                  :disabled="!!series"
+                  class="w-full"
+                />
               </UFormField>
 
-              <UFormField :label="t('wizard.description')">
-                <UTextarea v-model="form.description" :rows="4" :placeholder="t('wizard.descriptionPlaceholder')" class="w-full" />
-              </UFormField>
-
-              <div class="grid sm:grid-cols-2 gap-6">
-                <UFormField :label="t('wizard.starts')" required :help="t('wizard.startsHelp')">
-                  <div class="flex gap-2">
-                    <UInputDate v-model="form.startDate" locale="cs-CZ" class="flex-1" />
-                    <UInputTime v-model="form.startTime" locale="cs-CZ" class="w-24" />
-                  </div>
-                </UFormField>
-                <UFormField :label="t('wizard.ends')" required>
-                  <div class="flex gap-2">
-                    <UInputDate v-model="form.endDate" locale="cs-CZ" class="flex-1" />
-                    <UInputTime v-model="form.endTime" locale="cs-CZ" class="w-24" />
-                  </div>
-                </UFormField>
+              <div v-if="venue" class="flex items-start gap-3 mt-5 rounded-lg bg-elevated/50 p-3.5">
+                <UIcon name="i-lucide-building-2" class="size-5 shrink-0 text-dimmed mt-0.5" />
+                <div class="min-w-0">
+                  <p class="font-medium text-highlighted">{{ venue.name }}</p>
+                  <p class="text-sm text-muted mt-0.5">{{ venue.address }} · {{ t('wizard.capacity') }} {{ venueCapacity(venue).toLocaleString('cs-CZ') }}</p>
+                </div>
               </div>
-            </div>
-          </UPageCard>
+            </UPageCard>
+          </div>
 
-          <UPageCard
-            variant="outline"
-            :title="t('wizard.venue')"
-            :description="t('wizard.venueDesc')"
-          >
-            <UFormField :label="t('wizard.venueQuestion')" required class="mt-2">
-              <USelectMenu
-                v-model="form.venueId"
-                :items="venueItems"
-                value-key="value"
-                :placeholder="t('wizard.venuePlaceholder')"
-                icon="i-lucide-search"
-                size="lg"
-                class="w-full"
-              />
-            </UFormField>
-
-            <div v-if="venue" class="flex items-start gap-3 mt-5 rounded-lg bg-elevated/50 p-3.5">
-              <UIcon name="i-lucide-building-2" class="size-5 shrink-0 text-dimmed mt-0.5" />
-              <div class="min-w-0">
-                <p class="font-medium text-highlighted">{{ venue.name }}</p>
-                <p class="text-sm text-muted mt-0.5">{{ venue.address }} · {{ t('wizard.capacity') }} {{ venueCapacity(venue).toLocaleString('cs-CZ') }}</p>
-              </div>
-            </div>
-          </UPageCard>
+          <EventPreviewCard
+            class="lg:sticky lg:top-24"
+            :title="form.title"
+            :description="form.description"
+            :date-label="dateLabel"
+            :venue-label="venue ? `${venue.name} · ${venue.city}` : ''"
+            :min-price="minPrice"
+          />
         </div>
 
-        <EventPreviewCard
-          class="lg:sticky lg:top-24"
-          :title="form.title"
-          :description="form.description"
-          :date-label="dateLabel"
-          :venue-label="venue ? `${venue.name} · ${venue.city}` : ''"
-          :min-price="minPrice"
-        />
-      </div>
+        <!-- ════ Step 2 · Ticket Types ════ -->
+        <div v-else-if="step === 1" class="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
+          <UPageCard
+            variant="outline"
+            :title="t('wizard.ticketTypesTitle')"
+            :description="t('wizard.ticketTypesDesc')"
+          >
+            <!-- column headers -->
+            <div class="hidden sm:flex items-center gap-3 mt-3 mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
+              <span class="w-2.5" />
+              <span class="flex-1">{{ t('wizard.colTicketType') }}</span>
+              <span class="w-36">{{ t('wizard.colPrice') }}</span>
+              <span class="w-36">{{ t('wizard.colAssigned') }}</span>
+              <span class="w-8" />
+            </div>
 
-      <!-- ════ Step 2 · Ticket Types ════ -->
-      <div v-else-if="step === 1" class="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
-        <UPageCard
-          variant="outline"
-          :title="t('wizard.ticketTypesTitle')"
-          :description="t('wizard.ticketTypesDesc')"
-        >
-          <!-- column headers -->
-          <div class="hidden sm:flex items-center gap-3 mt-3 mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
-            <span class="w-2.5" />
-            <span class="flex-1">{{ t('wizard.colTicketType') }}</span>
-            <span class="w-36">{{ t('wizard.colPrice') }}</span>
-            <span class="w-36">{{ t('wizard.colAssigned') }}</span>
-            <span class="w-8" />
-          </div>
+            <div class="flex flex-col divide-y divide-default">
+              <div v-for="tt in form.types" :key="tt.id" class="flex flex-wrap sm:flex-nowrap items-center gap-3 py-3">
+                <span class="size-2.5 rounded-full shrink-0" :class="typeStyles[tt.id]?.bg" />
+                <UInput
+                  v-model="tt.name"
+                  :placeholder="t('wizard.namePlaceholder')"
+                  :color="rowIssue(tt) === 'name' ? 'error' : undefined"
+                  :highlight="rowIssue(tt) === 'name'"
+                  class="flex-1 min-w-36"
+                />
+                <UInputNumber
+                  v-model="tt.price"
+                  :min="0"
+                  :step="50"
+                  :format-options="{ maximumFractionDigits: 0 }"
+                  :placeholder="t('wizard.pricePlaceholder')"
+                  :color="rowIssue(tt) === 'price' ? 'error' : undefined"
+                  :highlight="rowIssue(tt) === 'price'"
+                  class="w-36"
+                />
+                <span class="w-36 text-sm tabular-nums" :class="assignedLabel(tt.id) ? 'text-default' : 'text-dimmed'">
+                  {{ assignedLabel(tt.id) ?? '—' }}
+                </span>
+                <UButton
+                  icon="i-lucide-trash-2"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  :disabled="form.types.length === 1"
+                  :aria-label="t('wizard.removeTicketType')"
+                  @click="removeType(tt.id)"
+                />
+              </div>
+            </div>
 
-          <div class="flex flex-col divide-y divide-default">
-            <div v-for="tt in form.types" :key="tt.id" class="flex flex-wrap sm:flex-nowrap items-center gap-3 py-3">
-              <span class="size-2.5 rounded-full shrink-0" :class="typeStyles[tt.id]?.bg" />
-              <UInput
-                v-model="tt.name"
-                :placeholder="t('wizard.namePlaceholder')"
-                :color="rowIssue(tt) === 'name' ? 'error' : undefined"
-                :highlight="rowIssue(tt) === 'name'"
-                class="flex-1 min-w-36"
-              />
-              <UInputNumber
-                v-model="tt.price"
-                :min="0"
-                :step="50"
-                :format-options="{ maximumFractionDigits: 0 }"
-                :placeholder="t('wizard.pricePlaceholder')"
-                :color="rowIssue(tt) === 'price' ? 'error' : undefined"
-                :highlight="rowIssue(tt) === 'price'"
-                class="w-36"
-              />
-              <span class="w-36 text-sm tabular-nums" :class="assignedLabel(tt.id) ? 'text-default' : 'text-dimmed'">
-                {{ assignedLabel(tt.id) ?? '—' }}
-              </span>
+            <div class="flex flex-wrap items-center justify-between gap-3 mt-4">
               <UButton
-                icon="i-lucide-trash-2"
+                :label="t('wizard.addTicketType')"
+                icon="i-lucide-plus"
                 color="neutral"
-                variant="ghost"
-                size="sm"
-                :disabled="form.types.length === 1"
-                :aria-label="t('wizard.removeTicketType')"
-                @click="removeType(tt.id)"
+                variant="subtle"
+                @click="addType"
               />
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-3 mt-4">
-            <UButton
-              :label="t('wizard.addTicketType')"
-              icon="i-lucide-plus"
-              color="neutral"
-              variant="subtle"
-              @click="addType"
-            />
-            <p v-if="incompleteCount" class="flex items-center gap-1.5 text-sm text-warning">
-              <UIcon name="i-lucide-alert-triangle" class="size-4 shrink-0" />
-              {{ incompleteCount === 1 ? t('wizard.incompleteOne', { n: incompleteCount }) : t('wizard.incompleteMany', { n: incompleteCount }) }}
-            </p>
-          </div>
-        </UPageCard>
-
-        <UPageCard variant="outline" :title="t('wizard.pricingRules')" class="lg:sticky lg:top-24">
-          <ul class="flex flex-col gap-4 mt-2">
-            <li class="flex gap-2.5">
-              <UIcon name="i-lucide-circle-plus" class="size-4.5 shrink-0 text-dimmed mt-0.5" />
-              <div>
-                <p class="text-sm font-medium text-highlighted">{{ t('wizard.currency') }}</p>
-                <p class="text-sm text-muted">{{ t('wizard.currencyDesc') }}</p>
-              </div>
-            </li>
-            <li class="flex gap-2.5">
-              <UIcon name="i-lucide-circle-plus" class="size-4.5 shrink-0 text-dimmed mt-0.5" />
-              <div>
-                <p class="text-sm font-medium text-highlighted">{{ t('wizard.buyerFee') }}</p>
-                <p class="text-sm text-muted">{{ t('wizard.buyerFeeDesc') }}</p>
-              </div>
-            </li>
-            <li class="flex gap-2.5">
-              <UIcon name="i-lucide-circle-plus" class="size-4.5 shrink-0 text-dimmed mt-0.5" />
-              <div>
-                <p class="text-sm font-medium text-highlighted">{{ t('wizard.commission') }}</p>
-                <p class="text-sm text-muted">{{ t('wizard.commissionDesc') }}</p>
-              </div>
-            </li>
-          </ul>
-
-          <USeparator class="my-4" />
-
-          <div v-if="validTypes.length" class="flex flex-col gap-2">
-            <div
-              v-for="tt in validTypes"
-              :key="tt.id"
-              class="flex items-center justify-between gap-3 rounded-md bg-elevated px-3 py-2 text-sm"
-            >
-              <span class="text-muted">{{ t('wizard.youKeepOn', { price: tt.price! }) }}</span>
-              <span class="font-semibold text-highlighted tabular-nums">{{ netFor(tt.price!) }} CZK</span>
-            </div>
-          </div>
-          <div v-else class="flex items-center justify-between gap-3 rounded-md bg-elevated px-3 py-2 text-sm">
-            <span class="text-muted">{{ t('wizard.youKeepOn', { price: 400 }) }}</span>
-            <span class="font-semibold text-highlighted tabular-nums">372 CZK</span>
-          </div>
-        </UPageCard>
-      </div>
-
-      <!-- ════ Step 3 · Seat Assignment ════ -->
-      <div v-else-if="step === 2" class="flex flex-col gap-5">
-        <UAlert
-          color="info"
-          variant="subtle"
-          icon="i-lucide-info"
-          :title="activeStanding ? t('wizard.standingNoMapTitle') : t('wizard.unassignedHoldTitle')"
-          :description="activeStanding
-            ? t('wizard.standingNoMapDesc')
-            : t('wizard.unassignedHoldDesc')"
-        />
-
-        <div class="grid lg:grid-cols-[220px_minmax(0,1fr)_300px] gap-5 items-start">
-          <!-- sector rail -->
-          <UPageCard variant="outline" :ui="{ container: 'p-2.5 sm:p-2.5' }">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-muted px-2 pt-1 pb-2">{{ t('wizard.sectors') }}</p>
-            <div class="flex flex-col gap-1">
-              <button
-                v-for="sid in form.sectorsSelected"
-                :key="sid"
-                type="button"
-                class="rounded-md px-3 py-2.5 text-left transition"
-                :class="activeSectorId === sid ? 'bg-elevated ring ring-accented' : 'hover:bg-elevated/60'"
-                @click="activeSectorId = sid"
-              >
-                <span class="block text-sm font-medium text-highlighted">
-                  {{ [...(venue?.seating ?? []), ...(venue?.standing ?? [])].find(x => x.id === sid)?.name }}
-                </span>
-                <span class="block text-xs mt-0.5" :class="railStatus({ id: sid }) === t('wizard.railDone') ? 'text-success' : 'text-muted'">
-                  {{ railStatus({ id: sid }) }}
-                </span>
-              </button>
+              <p v-if="incompleteCount" class="flex items-center gap-1.5 text-sm text-warning">
+                <UIcon name="i-lucide-alert-triangle" class="size-4 shrink-0" />
+                {{ incompleteCount === 1 ? t('wizard.incompleteOne', { n: incompleteCount }) : t('wizard.incompleteMany', { n: incompleteCount }) }}
+              </p>
             </div>
           </UPageCard>
 
-          <!-- seating sector: map -->
-          <UPageCard v-if="activeSeating" variant="outline" class="min-w-0">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div>
-                <p class="font-semibold text-highlighted">{{ activeSeating.name }}</p>
-                <p class="text-xs text-muted mt-0.5 tabular-nums">
-                  {{ sectorAssigned(activeSeating.id).toLocaleString('cs-CZ') }} {{ t('wizard.assignedSuffix') }} ·
-                  {{ (activeSeating.rows * activeSeating.seats - sectorAssigned(activeSeating.id)).toLocaleString('cs-CZ') }} {{ t('wizard.unassignedSuffix') }}
-                </p>
-              </div>
-              <div class="flex items-center gap-2">
-                <UButton :label="t('wizard.selectUnassigned')" color="neutral" variant="outline" size="sm" @click="selectUnassigned(activeSeating)" />
-                <UButton :label="t('wizard.selectAll')" color="neutral" variant="ghost" size="sm" @click="selectAll(activeSeating)" />
-              </div>
-            </div>
-
-            <SeatMapEditor
-              :sector="activeSeating"
-              :assignments="form.seatAssignments"
-              :styles="typeStyles"
-              :selected="selectedSeats"
-              @toggle-seat="toggleSeat"
-              @toggle-row="r => toggleRow(activeSeating!, r)"
-            />
+          <UPageCard variant="outline" :title="t('wizard.pricingRules')" class="lg:sticky lg:top-24">
+            <ul class="flex flex-col gap-4 mt-2">
+              <li class="flex gap-2.5">
+                <UIcon name="i-lucide-circle-plus" class="size-4.5 shrink-0 text-dimmed mt-0.5" />
+                <div>
+                  <p class="text-sm font-medium text-highlighted">{{ t('wizard.currency') }}</p>
+                  <p class="text-sm text-muted">{{ t('wizard.currencyDesc') }}</p>
+                </div>
+              </li>
+              <li class="flex gap-2.5">
+                <UIcon name="i-lucide-circle-plus" class="size-4.5 shrink-0 text-dimmed mt-0.5" />
+                <div>
+                  <p class="text-sm font-medium text-highlighted">{{ t('wizard.buyerFee') }}</p>
+                  <p class="text-sm text-muted">{{ t('wizard.buyerFeeDesc') }}</p>
+                </div>
+              </li>
+              <li class="flex gap-2.5">
+                <UIcon name="i-lucide-circle-plus" class="size-4.5 shrink-0 text-dimmed mt-0.5" />
+                <div>
+                  <p class="text-sm font-medium text-highlighted">{{ t('wizard.commission') }}</p>
+                  <p class="text-sm text-muted">{{ t('wizard.commissionDesc') }}</p>
+                </div>
+              </li>
+            </ul>
 
             <USeparator class="my-4" />
 
-            <!-- legend -->
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
-              <span class="flex items-center gap-1.5">
-                <span class="size-4 rounded bg-elevated" /> {{ t('wizard.legendUnassigned') }}
-              </span>
-              <span v-for="tt in validTypes" :key="tt.id" class="flex items-center gap-1.5">
-                <span
-                  class="size-4 rounded flex items-center justify-center text-[9px] font-semibold"
-                  :class="[typeStyles[tt.id]?.bg, typeStyles[tt.id]?.text]"
-                >{{ typeStyles[tt.id]?.letter }}</span>
-                {{ tt.name }}
-              </span>
-              <span class="flex items-center gap-1.5">
-                <span class="size-4 rounded bg-elevated ring-2 ring-primary ring-offset-1 ring-offset-(--ui-bg)" /> {{ t('wizard.legendSelected') }}
-              </span>
-            </div>
-          </UPageCard>
-
-          <!-- standing sector: GA panel -->
-          <UPageCard v-else-if="activeStanding" variant="outline" class="min-w-0">
-            <div class="h-56 rounded-lg border-2 border-dashed border-accented bg-elevated/40 flex items-center justify-center mt-1">
-              <p class="text-sm text-muted">{{ activeStanding.name }} · {{ t('wizard.generalAdmission') }}</p>
-            </div>
-            <p class="text-xs text-dimmed text-center mt-3">
-              {{ t('wizard.standingNoSeatNumbers') }}
-            </p>
-          </UPageCard>
-
-          <UPageCard v-else variant="subtle">
-            <UEmpty icon="i-lucide-armchair" :title="t('wizard.noSectorSelected')" :description="t('wizard.noSectorSelectedDesc')" variant="naked" />
-          </UPageCard>
-
-          <!-- right panel: assignment / standing config -->
-          <UPageCard v-if="activeSeating" variant="outline" :title="t('wizard.assignment')" class="lg:sticky lg:top-24">
-            <div class="rounded-lg bg-elevated px-4 py-3.5 mt-2 flex items-baseline justify-between gap-2">
-              <p>
-                <span class="text-2xl font-semibold text-highlighted tabular-nums">{{ selCount }}</span>
-                <span class="text-sm text-muted ml-1.5">{{ t('wizard.seatsSelected') }}</span>
-              </p>
-              <UButton
-                v-if="selCount"
-                :label="t('wizard.clear')"
-                color="neutral"
-                variant="link"
-                size="xs"
-                @click="clearSelection"
-              />
-            </div>
-
-            <UFormField :label="t('wizard.assignTicketType')" class="mt-4">
-              <USelect v-model="assignTypeId" :items="typeOptions" :placeholder="t('wizard.selectType')" class="w-full" />
-            </UFormField>
-
-            <UFormField :label="t('wizard.bulkSelect')" class="mt-3">
-              <div class="flex gap-2">
-                <USelect v-model="rangeFrom" :items="rowOptions" :placeholder="t('wizard.bulkFrom')" class="flex-1" />
-                <USelect v-model="rangeTo" :items="rowOptions" :placeholder="t('wizard.bulkTo')" class="flex-1" />
-                <UButton :label="t('wizard.add')" color="neutral" variant="outline" :disabled="rangeFrom === undefined || rangeTo === undefined" @click="addRange" />
+            <div v-if="validTypes.length" class="flex flex-col gap-2">
+              <div
+                v-for="tt in validTypes"
+                :key="tt.id"
+                class="flex items-center justify-between gap-3 rounded-md bg-elevated px-3 py-2 text-sm"
+              >
+                <span class="text-muted">{{ t('wizard.youKeepOn', { price: tt.price! }) }}</span>
+                <span class="font-semibold text-highlighted tabular-nums">{{ netFor(tt.price!) }} CZK</span>
               </div>
-            </UFormField>
-
-            <div class="flex flex-col gap-2 mt-5">
-              <UButton
-                :label="t('wizard.applyAssignment')"
-                color="primary"
-                block
-                :disabled="!selCount || !assignTypeId"
-                @click="applyAssignment"
-              />
-              <UButton
-                :label="t('wizard.markUnassigned')"
-                color="neutral"
-                variant="outline"
-                block
-                :disabled="!selCount"
-                @click="markUnassigned"
-              />
             </div>
-
-            <UAlert
-              color="warning"
-              variant="subtle"
-              icon="i-lucide-eye-off"
-              :description="t('wizard.unassignedUnavailable')"
-              class="mt-4"
-            />
+            <div v-else class="flex items-center justify-between gap-3 rounded-md bg-elevated px-3 py-2 text-sm">
+              <span class="text-muted">{{ t('wizard.youKeepOn', { price: 400 }) }}</span>
+              <span class="font-semibold text-highlighted tabular-nums">372 CZK</span>
+            </div>
           </UPageCard>
-
-          <UPageCard v-else-if="activeStanding" variant="outline" :title="t('wizard.standingConfig')" class="lg:sticky lg:top-24">
-            <UFormField :label="t('wizard.soldAsTicketType')" class="mt-3">
-              <USelect
-                :model-value="form.standingConfig[activeStanding.id]?.typeId || undefined"
-                :items="typeOptions"
-                :placeholder="t('wizard.selectType')"
-                class="w-full"
-                @update:model-value="(v: any) => form.standingConfig[activeStanding!.id] = { typeId: v, capacity: form.standingConfig[activeStanding!.id]?.capacity ?? null }"
-              />
-            </UFormField>
-
-            <UFormField :label="t('wizard.sellableCapacity')" :help="t('wizard.sellableCapacityHelp')" class="mt-3">
-              <UInputNumber
-                :model-value="form.standingConfig[activeStanding.id]?.capacity ?? undefined"
-                :min="1"
-                :max="activeStanding.max"
-                :step="50"
-                :placeholder="t('wizard.sellableCapacityPlaceholder')"
-                class="w-full"
-                @update:model-value="(v: any) => form.standingConfig[activeStanding!.id] = { typeId: form.standingConfig[activeStanding!.id]?.typeId ?? '', capacity: v }"
-              />
-            </UFormField>
-
-            <UFormField :label="t('wizard.venueMaxCapacity')" class="mt-3">
-              <UInput :model-value="activeStanding.max.toLocaleString('cs-CZ')" disabled class="w-full" />
-            </UFormField>
-
-            <UAlert
-              color="warning"
-              variant="subtle"
-              icon="i-lucide-info"
-              :description="t('wizard.capacityExceedWarning')"
-              class="mt-4"
-            />
-          </UPageCard>
-          <span v-else />
         </div>
-      </div>
 
-      <!-- ════ Step 4 · Publish ════ -->
-      <div v-else class="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
-        <div class="flex flex-col gap-6 min-w-0">
-          <!-- event summary -->
-          <UPageCard variant="outline">
-            <div class="flex items-center justify-between gap-3">
-              <p class="font-semibold text-highlighted">{{ t('wizard.eventSection') }}</p>
-              <UButton :label="t('wizard.edit')" color="primary" variant="link" size="sm" @click="goTo(0)" />
-            </div>
-            <div class="flex items-start gap-5 mt-4">
-              <dl class="flex-1 flex flex-col gap-2.5 text-sm min-w-0">
-                <div class="flex justify-between gap-4">
-                  <dt class="text-muted">{{ t('wizard.sumTitle') }}</dt>
-                  <dd class="font-medium text-highlighted text-right truncate">{{ form.title || '—' }}</dd>
-                </div>
-                <div class="flex justify-between gap-4">
-                  <dt class="text-muted">{{ t('wizard.sumOrganizer') }}</dt>
-                  <dd class="font-medium text-highlighted text-right">Czech Volleyball Federation</dd>
-                </div>
-                <div class="flex justify-between gap-4">
-                  <dt class="text-muted">{{ t('wizard.sumSchedule') }}</dt>
-                  <dd class="font-medium text-highlighted text-right tabular-nums">{{ scheduleLabel }}</dd>
-                </div>
-              </dl>
-            </div>
-          </UPageCard>
+        <!-- ════ Step 3 · Seat Assignment ════ -->
+        <div v-else-if="step === 2" class="flex flex-col gap-5">
+          <UAlert
+            color="info"
+            variant="subtle"
+            icon="i-lucide-info"
+            :title="activeStanding ? t('wizard.standingNoMapTitle') : t('wizard.unassignedHoldTitle')"
+            :description="activeStanding
+              ? t('wizard.standingNoMapDesc')
+              : t('wizard.unassignedHoldDesc')"
+          />
 
-          <div class="grid sm:grid-cols-2 gap-6">
-            <!-- venue summary -->
-            <UPageCard variant="outline">
-              <div class="flex items-center justify-between gap-3">
-                <p class="font-semibold text-highlighted">{{ t('wizard.sumVenue') }}</p>
-                <UButton :label="t('wizard.edit')" color="primary" variant="link" size="sm" @click="goTo(0)" />
+          <div class="grid lg:grid-cols-[220px_minmax(0,1fr)_300px] gap-5 items-start">
+            <!-- sector rail -->
+            <UPageCard variant="outline" :ui="{ container: 'p-2.5 sm:p-2.5' }">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-muted px-2 pt-1 pb-2">{{ t('wizard.sectors') }}</p>
+              <div class="flex flex-col gap-1">
+                <button
+                  v-for="sid in form.sectorsSelected"
+                  :key="sid"
+                  type="button"
+                  class="rounded-md px-3 py-2.5 text-left transition"
+                  :class="activeSectorId === sid ? 'bg-elevated ring ring-accented' : 'hover:bg-elevated/60'"
+                  @click="activeSectorId = sid"
+                >
+                  <span class="block text-sm font-medium text-highlighted">
+                    {{ [...(venue?.seating ?? []), ...(venue?.standing ?? [])].find(x => x.id === sid)?.name }}
+                  </span>
+                  <span class="block text-xs mt-0.5" :class="railStatus({ id: sid }) === t('wizard.railDone') ? 'text-success' : 'text-muted'">
+                    {{ railStatus({ id: sid }) }}
+                  </span>
+                </button>
               </div>
-              <dl class="flex flex-col gap-2.5 text-sm mt-4">
-                <div class="flex justify-between gap-4">
-                  <dt class="text-muted">{{ t('wizard.sumVenue') }}</dt>
-                  <dd class="font-medium text-highlighted text-right">{{ venue?.name ?? '—' }}</dd>
-                </div>
-                <div class="flex justify-between gap-4">
-                  <dt class="text-muted">{{ t('wizard.sumSectors') }}</dt>
-                  <dd class="font-medium text-highlighted text-right">{{ selectedSeating.length }} {{ t('wizard.sumSeating') }} · {{ selectedStanding.length }} {{ t('wizard.sumStanding') }}</dd>
-                </div>
-                <div class="flex justify-between gap-4">
-                  <dt class="text-muted">{{ t('wizard.sumVenueCapacity') }}</dt>
-                  <dd class="font-medium text-highlighted text-right tabular-nums">
-                    {{ (seatedTotal + standingTotal).toLocaleString('cs-CZ') }}
-                    <span class="text-muted font-normal">{{ t('wizard.seatsPlusStanding') }}</span>
-                  </dd>
-                </div>
-              </dl>
             </UPageCard>
 
-            <!-- ticket types summary -->
+            <!-- seating sector: map -->
+            <UPageCard v-if="activeSeating" variant="outline" class="min-w-0">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                  <p class="font-semibold text-highlighted">{{ activeSeating.name }}</p>
+                  <p class="text-xs text-muted mt-0.5 tabular-nums">
+                    {{ sectorAssigned(activeSeating.id).toLocaleString('cs-CZ') }} {{ t('wizard.assignedSuffix') }} ·
+                    {{ (activeSeating.rows * activeSeating.seats - sectorLocked(activeSeating.id) - sectorAssigned(activeSeating.id)).toLocaleString('cs-CZ') }} {{ t('wizard.unassignedSuffix') }}
+                  </p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <UButton :label="t('wizard.selectUnassigned')" color="neutral" variant="outline" size="sm" @click="selectUnassigned(activeSeating)" />
+                  <UButton :label="t('wizard.selectAll')" color="neutral" variant="ghost" size="sm" @click="selectAll(activeSeating)" />
+                </div>
+              </div>
+
+              <SeatMapEditor
+                :sector="activeSeating"
+                :assignments="form.seatAssignments"
+                :styles="typeStyles"
+                :selected="selectedSeats"
+                :is-locked="seatLockOf"
+                @toggle-seat="toggleSeat"
+                @toggle-row="r => toggleRow(activeSeating!, r)"
+                @locked-click="onLockedClick"
+              />
+
+              <USeparator class="my-4" />
+
+              <!-- legend -->
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+                <span class="flex items-center gap-1.5">
+                  <span class="size-4 rounded bg-elevated" /> {{ t('wizard.legendUnassigned') }}
+                </span>
+                <span v-for="tt in validTypes" :key="tt.id" class="flex items-center gap-1.5">
+                  <span
+                    class="size-4 rounded flex items-center justify-center text-[9px] font-semibold"
+                    :class="[typeStyles[tt.id]?.bg, typeStyles[tt.id]?.text]"
+                  >{{ typeStyles[tt.id]?.letter }}</span>
+                  {{ tt.name }}
+                </span>
+                <span v-if="series" class="flex items-center gap-1.5">
+                  <span class="size-3 rounded bg-primary/10" /> {{ t('series.legendMembership') }}
+                </span>
+                <span class="flex items-center gap-1.5">
+                  <span class="size-4 rounded bg-elevated ring-2 ring-primary ring-offset-1 ring-offset-(--ui-bg)" /> {{ t('wizard.legendSelected') }}
+                </span>
+              </div>
+            </UPageCard>
+
+            <!-- standing sector: GA panel -->
+            <UPageCard v-else-if="activeStanding" variant="outline" class="min-w-0">
+              <div class="h-56 rounded-lg border-2 border-dashed border-accented bg-elevated/40 flex items-center justify-center mt-1">
+                <p class="text-sm text-muted">{{ activeStanding.name }} · {{ t('wizard.generalAdmission') }}</p>
+              </div>
+              <p class="text-xs text-dimmed text-center mt-3">
+                {{ t('wizard.standingNoSeatNumbers') }}
+              </p>
+            </UPageCard>
+
+            <UPageCard v-else variant="subtle">
+              <UEmpty icon="i-lucide-armchair" :title="t('wizard.noSectorSelected')" :description="t('wizard.noSectorSelectedDesc')" variant="naked" />
+            </UPageCard>
+
+            <!-- right panel: assignment / standing config -->
+            <UPageCard v-if="activeSeating" variant="outline" :title="t('wizard.assignment')" class="lg:sticky lg:top-24">
+              <div class="rounded-lg bg-elevated px-4 py-3.5 mt-2 flex items-baseline justify-between gap-2">
+                <p>
+                  <span class="text-2xl font-semibold text-highlighted tabular-nums">{{ selCount }}</span>
+                  <span class="text-sm text-muted ml-1.5">{{ t('wizard.seatsSelected') }}</span>
+                </p>
+                <UButton
+                  v-if="selCount"
+                  :label="t('wizard.clear')"
+                  color="neutral"
+                  variant="link"
+                  size="xs"
+                  @click="clearSelection"
+                />
+              </div>
+
+              <UFormField :label="t('wizard.assignTicketType')" class="mt-4">
+                <USelect v-model="assignTypeId" :items="typeOptions" :placeholder="t('wizard.selectType')" class="w-full" />
+              </UFormField>
+
+              <UFormField :label="t('wizard.bulkSelect')" class="mt-3">
+                <div class="flex gap-2">
+                  <USelect v-model="rangeFrom" :items="rowOptions" :placeholder="t('wizard.bulkFrom')" class="flex-1" />
+                  <USelect v-model="rangeTo" :items="rowOptions" :placeholder="t('wizard.bulkTo')" class="flex-1" />
+                  <UButton :label="t('wizard.add')" color="neutral" variant="outline" :disabled="rangeFrom === undefined || rangeTo === undefined" @click="addRange" />
+                </div>
+              </UFormField>
+
+              <div class="flex flex-col gap-2 mt-5">
+                <UButton
+                  :label="t('wizard.applyAssignment')"
+                  color="primary"
+                  block
+                  :disabled="!selCount || !assignTypeId"
+                  @click="applyAssignment"
+                />
+                <UButton
+                  :label="t('wizard.markUnassigned')"
+                  color="neutral"
+                  variant="outline"
+                  block
+                  :disabled="!selCount"
+                  @click="markUnassigned"
+                />
+              </div>
+
+              <UAlert
+                color="warning"
+                variant="subtle"
+                icon="i-lucide-eye-off"
+                :description="t('wizard.unassignedUnavailable')"
+                class="mt-4"
+              />
+            </UPageCard>
+
+            <UPageCard v-else-if="activeStanding" variant="outline" :title="t('wizard.standingConfig')" class="lg:sticky lg:top-24">
+              <UFormField :label="t('wizard.soldAsTicketType')" class="mt-3">
+                <USelect
+                  :model-value="form.standingConfig[activeStanding.id]?.typeId || undefined"
+                  :items="typeOptions"
+                  :placeholder="t('wizard.selectType')"
+                  class="w-full"
+                  @update:model-value="(v: any) => form.standingConfig[activeStanding!.id] = { typeId: v, capacity: form.standingConfig[activeStanding!.id]?.capacity ?? null }"
+                />
+              </UFormField>
+
+              <UFormField :label="t('wizard.sellableCapacity')" :help="t('wizard.sellableCapacityHelp')" class="mt-3">
+                <UInputNumber
+                  :model-value="form.standingConfig[activeStanding.id]?.capacity ?? undefined"
+                  :min="1"
+                  :max="activeStanding.max"
+                  :step="50"
+                  :placeholder="t('wizard.sellableCapacityPlaceholder')"
+                  class="w-full"
+                  @update:model-value="(v: any) => form.standingConfig[activeStanding!.id] = { typeId: form.standingConfig[activeStanding!.id]?.typeId ?? '', capacity: v }"
+                />
+              </UFormField>
+
+              <UFormField :label="t('wizard.venueMaxCapacity')" class="mt-3">
+                <UInput :model-value="activeStanding.max.toLocaleString('cs-CZ')" disabled class="w-full" />
+              </UFormField>
+
+              <UAlert
+                color="warning"
+                variant="subtle"
+                icon="i-lucide-info"
+                :description="t('wizard.capacityExceedWarning')"
+                class="mt-4"
+              />
+            </UPageCard>
+            <span v-else />
+          </div>
+        </div>
+
+        <!-- ════ Step 4 · Publish ════ -->
+        <div v-else class="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-8 items-start">
+          <div class="flex flex-col gap-6 min-w-0">
+            <!-- event summary -->
             <UPageCard variant="outline">
               <div class="flex items-center justify-between gap-3">
-                <p class="font-semibold text-highlighted">{{ t('wizard.sumTicketTypes') }}</p>
-                <UButton :label="t('wizard.edit')" color="primary" variant="link" size="sm" @click="goTo(1)" />
+                <p class="font-semibold text-highlighted">{{ t('wizard.eventSection') }}</p>
+                <UButton :label="t('wizard.edit')" color="primary" variant="link" size="sm" @click="goTo(0)" />
               </div>
-              <ul class="flex flex-col gap-2.5 text-sm mt-4">
-                <li v-for="tt in validTypes" :key="tt.id" class="flex items-center justify-between gap-4">
-                  <span class="flex items-center gap-2 font-medium text-highlighted">
-                    <span class="size-2 rounded-full" :class="typeStyles[tt.id]?.bg" />
-                    {{ tt.name }}
-                  </span>
-                  <span class="text-muted tabular-nums">{{ tt.price }} CZK</span>
-                </li>
-              </ul>
+              <div class="flex items-start gap-5 mt-4">
+                <dl class="flex-1 flex flex-col gap-2.5 text-sm min-w-0">
+                  <div class="flex justify-between gap-4">
+                    <dt class="text-muted">{{ t('wizard.sumTitle') }}</dt>
+                    <dd class="font-medium text-highlighted text-right truncate">{{ form.title || '—' }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-4">
+                    <dt class="text-muted">{{ t('wizard.sumOrganizer') }}</dt>
+                    <dd class="font-medium text-highlighted text-right">Czech Volleyball Federation</dd>
+                  </div>
+                  <div class="flex justify-between gap-4">
+                    <dt class="text-muted">{{ t('wizard.sumSchedule') }}</dt>
+                    <dd class="font-medium text-highlighted text-right tabular-nums">{{ scheduleLabel }}</dd>
+                  </div>
+                </dl>
+              </div>
+            </UPageCard>
+
+            <div class="grid sm:grid-cols-2 gap-6">
+              <!-- venue summary -->
+              <UPageCard variant="outline">
+                <div class="flex items-center justify-between gap-3">
+                  <p class="font-semibold text-highlighted">{{ t('wizard.sumVenue') }}</p>
+                  <UButton :label="t('wizard.edit')" color="primary" variant="link" size="sm" @click="goTo(0)" />
+                </div>
+                <dl class="flex flex-col gap-2.5 text-sm mt-4">
+                  <div class="flex justify-between gap-4">
+                    <dt class="text-muted">{{ t('wizard.sumVenue') }}</dt>
+                    <dd class="font-medium text-highlighted text-right">{{ venue?.name ?? '—' }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-4">
+                    <dt class="text-muted">{{ t('wizard.sumSectors') }}</dt>
+                    <dd class="font-medium text-highlighted text-right">{{ selectedSeating.length }} {{ t('wizard.sumSeating') }} · {{ selectedStanding.length }} {{ t('wizard.sumStanding') }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-4">
+                    <dt class="text-muted">{{ t('wizard.sumVenueCapacity') }}</dt>
+                    <dd class="font-medium text-highlighted text-right tabular-nums">
+                      {{ (seatedTotal + standingTotal).toLocaleString('cs-CZ') }}
+                      <span class="text-muted font-normal">{{ t('wizard.seatsPlusStanding') }}</span>
+                    </dd>
+                  </div>
+                </dl>
+              </UPageCard>
+
+              <!-- ticket types summary -->
+              <UPageCard variant="outline">
+                <div class="flex items-center justify-between gap-3">
+                  <p class="font-semibold text-highlighted">{{ t('wizard.sumTicketTypes') }}</p>
+                  <UButton :label="t('wizard.edit')" color="primary" variant="link" size="sm" @click="goTo(1)" />
+                </div>
+                <ul class="flex flex-col gap-2.5 text-sm mt-4">
+                  <li v-for="tt in validTypes" :key="tt.id" class="flex items-center justify-between gap-4">
+                    <span class="flex items-center gap-2 font-medium text-highlighted">
+                      <span class="size-2 rounded-full" :class="typeStyles[tt.id]?.bg" />
+                      {{ tt.name }}
+                    </span>
+                    <span class="text-muted tabular-nums">{{ tt.price }} CZK</span>
+                  </li>
+                </ul>
+              </UPageCard>
+            </div>
+
+            <!-- inventory -->
+            <UPageCard variant="outline">
+              <div class="flex items-center justify-between gap-3">
+                <p class="font-semibold text-highlighted">{{ t('wizard.inventory') }}</p>
+                <UButton :label="t('wizard.edit')" color="primary" variant="link" size="sm" @click="goTo(2)" />
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+                <div class="rounded-lg ring ring-default p-4">
+                  <p class="text-2xl font-semibold text-highlighted tabular-nums">{{ seatedTotal.toLocaleString('cs-CZ') }}</p>
+                  <p class="text-xs text-muted mt-1">{{ t('wizard.assignedSeats') }}</p>
+                </div>
+                <div class="rounded-lg ring ring-default p-4">
+                  <p class="text-2xl font-semibold text-highlighted tabular-nums">{{ standingTotal.toLocaleString('cs-CZ') }}</p>
+                  <p class="text-xs text-muted mt-1">{{ t('wizard.standingCapacity') }}</p>
+                </div>
+                <div class="rounded-lg ring ring-default p-4">
+                  <p class="text-2xl font-semibold text-highlighted tabular-nums">{{ validTypes.length }}</p>
+                  <p class="text-xs text-muted mt-1">{{ t('wizard.ticketTypesStat') }}</p>
+                </div>
+                <div class="rounded-lg ring ring-default p-4">
+                  <p class="text-2xl font-semibold text-highlighted tabular-nums">{{ form.sectorsSelected.length }}</p>
+                  <p class="text-xs text-muted mt-1">{{ t('wizard.sectorsStat') }}</p>
+                </div>
+              </div>
             </UPageCard>
           </div>
 
-          <!-- inventory -->
-          <UPageCard variant="outline">
-            <div class="flex items-center justify-between gap-3">
-              <p class="font-semibold text-highlighted">{{ t('wizard.inventory') }}</p>
-              <UButton :label="t('wizard.edit')" color="primary" variant="link" size="sm" @click="goTo(2)" />
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
-              <div class="rounded-lg ring ring-default p-4">
-                <p class="text-2xl font-semibold text-highlighted tabular-nums">{{ seatedTotal.toLocaleString('cs-CZ') }}</p>
-                <p class="text-xs text-muted mt-1">{{ t('wizard.assignedSeats') }}</p>
-              </div>
-              <div class="rounded-lg ring ring-default p-4">
-                <p class="text-2xl font-semibold text-highlighted tabular-nums">{{ standingTotal.toLocaleString('cs-CZ') }}</p>
-                <p class="text-xs text-muted mt-1">{{ t('wizard.standingCapacity') }}</p>
-              </div>
-              <div class="rounded-lg ring ring-default p-4">
-                <p class="text-2xl font-semibold text-highlighted tabular-nums">{{ validTypes.length }}</p>
-                <p class="text-xs text-muted mt-1">{{ t('wizard.ticketTypesStat') }}</p>
-              </div>
-              <div class="rounded-lg ring ring-default p-4">
-                <p class="text-2xl font-semibold text-highlighted tabular-nums">{{ form.sectorsSelected.length }}</p>
-                <p class="text-xs text-muted mt-1">{{ t('wizard.sectorsStat') }}</p>
-              </div>
-            </div>
-          </UPageCard>
+          <!-- right rail -->
+          <div class="flex flex-col gap-6 lg:sticky lg:top-24">
+            <UPageCard variant="outline" :title="t('wizard.preflightChecklist')">
+              <ul class="flex flex-col gap-3 mt-2">
+                <li v-for="c in preflight" :key="c.label" class="flex items-center gap-2.5 text-sm">
+                  <UIcon
+                    :name="c.ok ? 'i-lucide-check-circle-2' : 'i-lucide-x-circle'"
+                    :class="c.ok ? 'text-success' : 'text-error'"
+                    class="size-4.5 shrink-0"
+                  />
+                  <span :class="c.ok ? 'text-default' : 'text-error'">{{ c.label }}</span>
+                </li>
+              </ul>
+            </UPageCard>
+
+            <UPageCard variant="outline" :title="t('wizard.storefrontUrl')">
+              <UFieldGroup class="w-full mt-2">
+                <UInput :model-value="storefrontUrl" readonly class="flex-1" />
+                <UButton icon="i-lucide-copy" color="neutral" variant="subtle" :aria-label="t('wizard.copyLink')" @click="copyUrl" />
+              </UFieldGroup>
+            </UPageCard>
+          </div>
         </div>
 
-        <!-- right rail -->
-        <div class="flex flex-col gap-6 lg:sticky lg:top-24">
-          <UPageCard variant="outline" :title="t('wizard.preflightChecklist')">
-            <ul class="flex flex-col gap-3 mt-2">
-              <li v-for="c in preflight" :key="c.label" class="flex items-center gap-2.5 text-sm">
-                <UIcon
-                  :name="c.ok ? 'i-lucide-check-circle-2' : 'i-lucide-x-circle'"
-                  :class="c.ok ? 'text-success' : 'text-error'"
-                  class="size-4.5 shrink-0"
-                />
-                <span :class="c.ok ? 'text-default' : 'text-error'">{{ c.label }}</span>
-              </li>
-            </ul>
-          </UPageCard>
-
-          <UPageCard variant="outline" :title="t('wizard.storefrontUrl')">
-            <UFieldGroup class="w-full mt-2">
-              <UInput :model-value="storefrontUrl" readonly class="flex-1" />
-              <UButton icon="i-lucide-copy" color="neutral" variant="subtle" :aria-label="t('wizard.copyLink')" @click="copyUrl" />
-            </UFieldGroup>
-          </UPageCard>
-        </div>
-      </div>
-
-      <!-- ════ footer nav ════ -->
-      <div class="flex items-center justify-between mt-8">
-        <div class="flex items-center gap-1">
-          <UButton
-            :label="step === 0 ? t('wizard.backToEvents') : t('wizard.back')"
-            color="neutral"
-            variant="ghost"
-            @click="back"
-          />
-          <UTooltip v-if="draftSlug" :text="t('wizard.deleteDraft')">
+        <!-- ════ footer nav ════ -->
+        <div class="flex items-center justify-between mt-8">
+          <div class="flex items-center gap-1">
             <UButton
-              icon="i-lucide-trash-2"
-              color="error"
+              :label="step === 0 ? t('wizard.backToEvents') : t('wizard.back')"
+              color="neutral"
               variant="ghost"
-              square
-              :aria-label="t('wizard.deleteDraft')"
-              @click="deleteDraftOpen = true"
+              @click="back"
             />
-          </UTooltip>
-        </div>
+            <UTooltip v-if="draftSlug" :text="t('wizard.deleteDraft')">
+              <UButton
+                icon="i-lucide-trash-2"
+                color="error"
+                variant="ghost"
+                square
+                :aria-label="t('wizard.deleteDraft')"
+                @click="deleteDraftOpen = true"
+              />
+            </UTooltip>
+          </div>
 
-        <div class="flex items-center gap-3">
-          <template v-if="step < 3">
-            <UButton
-              :label="t('wizard.continue')"
-              color="primary"
-              :disabled="!stepValid"
-              @click="next"
-            />
-          </template>
-          <template v-else>
-            <UButton
-              :label="t('wizard.publishEvent')"
-              icon="i-lucide-rocket"
-              color="primary"
-              :disabled="!canPublish"
-              @click="publish"
-            />
-          </template>
+          <div class="flex items-center gap-3">
+            <template v-if="step < 3">
+              <UButton
+                :label="t('wizard.continue')"
+                color="primary"
+                :disabled="!stepValid"
+                @click="next"
+              />
+            </template>
+            <template v-else>
+              <UButton
+                :label="t('wizard.publishEvent')"
+                icon="i-lucide-rocket"
+                color="primary"
+                :disabled="!canPublish"
+                @click="publish"
+              />
+            </template>
+          </div>
         </div>
       </div>
-    </UContainer>
 
-    <!-- discard confirmation (step 1 — nothing saved as a draft yet) -->
-    <UModal
-      v-model:open="discardOpen"
-      :title="t('wizard.leaveTitle')"
-      :description="t('wizard.leaveDesc')"
-    >
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton :label="t('wizard.stay')" color="neutral" variant="ghost" @click="discardOpen = false" />
-          <UButton :label="t('wizard.leave')" color="error" @click="leaveWizard" />
-        </div>
-      </template>
-    </UModal>
+      <!-- discard confirmation (step 1 — nothing saved as a draft yet) -->
+      <UModal
+        v-model:open="discardOpen"
+        :title="t('wizard.leaveTitle')"
+        :description="t('wizard.leaveDesc')"
+      >
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton :label="t('wizard.stay')" color="neutral" variant="ghost" @click="discardOpen = false" />
+            <UButton :label="t('wizard.leave')" color="error" @click="leaveWizard" />
+          </div>
+        </template>
+      </UModal>
 
-    <!-- delete draft confirmation -->
-    <UModal
-      v-model:open="deleteDraftOpen"
-      :title="t('wizard.deleteDraftTitle')"
-      :description="draftEvent ? t('wizard.deleteDraftDescNamed', { title: draftEvent.title }) : t('wizard.deleteDraftDesc')"
-    >
-      <template #footer>
-        <div class="flex w-full justify-end gap-2">
-          <UButton :label="t('wizard.cancel')" color="neutral" variant="ghost" @click="deleteDraftOpen = false" />
-          <UButton :label="t('wizard.deleteDraftConfirm')" icon="i-lucide-trash-2" color="error" @click="confirmDeleteDraft" />
-        </div>
-      </template>
-    </UModal>
+      <!-- delete draft confirmation -->
+      <UModal
+        v-model:open="deleteDraftOpen"
+        :title="t('wizard.deleteDraftTitle')"
+        :description="draftEvent ? t('wizard.deleteDraftDescNamed', { title: draftEvent.title }) : t('wizard.deleteDraftDesc')"
+      >
+        <template #footer>
+          <div class="flex w-full justify-end gap-2">
+            <UButton :label="t('wizard.cancel')" color="neutral" variant="ghost" @click="deleteDraftOpen = false" />
+            <UButton :label="t('wizard.deleteDraftConfirm')" icon="i-lucide-trash-2" color="error" @click="confirmDeleteDraft" />
+          </div>
+        </template>
+      </UModal>
 
-    <!-- prototype-only: quick demo fill -->
-    <div class="fixed bottom-5 right-5 z-50">
-      <UButton
-        :label="t('wizard.prefillDemo')"
-        icon="i-lucide-wand-2"
-        color="neutral"
-        variant="solid"
-        size="sm"
-        class="shadow-lg"
-        @click="prefill"
-      />
-    </div>
-  </div>
+      <!-- prototype-only: quick demo fill -->
+      <div class="fixed bottom-5 right-5 z-50">
+        <UButton
+          :label="t('wizard.prefillDemo')"
+          icon="i-lucide-wand-2"
+          color="neutral"
+          variant="solid"
+          size="sm"
+          class="shadow-lg"
+          @click="prefill"
+        />
+      </div>
+    </template>
+  </UDashboardPanel>
 </template>

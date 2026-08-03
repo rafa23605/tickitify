@@ -4,6 +4,9 @@ definePageMeta({ layout: 'storefront' })
 const route = useRoute()
 const t = useT()
 const org = computed(() => String(route.params.org))
+/* only series that actually sell memberships appear on the storefront */
+const allSeries = useSeries()
+const seriesList = computed(() => allSeries.value.filter(s => s.memberships.length > 0))
 
 useHead({ title: () => `${ORGANIZER.name} · Tickitify` })
 </script>
@@ -57,6 +60,42 @@ useHead({ title: () => `${ORGANIZER.name} · Tickitify` })
             <div class="flex items-center justify-between mt-3 pt-3 border-t border-default">
               <span class="text-sm font-semibold text-highlighted tabular-nums">{{ t('store.event.from') }} {{ fmtCzk(ev.priceFrom) }}</span>
               <span class="flex items-center gap-1 text-sm text-primary font-medium">{{ t('store.organizer.buy') }} <UIcon name="i-lucide-chevron-right" class="size-4" /></span>
+            </div>
+          </UPageCard>
+        </div>
+      </section>
+
+      <!-- season memberships (abonementy) -->
+      <section v-if="seriesList.length" class="pt-7 lg:pt-10">
+        <h2 class="text-base lg:text-lg font-semibold text-highlighted">{{ t('storeSeries.sectionTitle') }}</h2>
+        <p class="text-sm text-muted mt-1">{{ t('storeSeries.sectionDesc') }}</p>
+        <div class="grid gap-4 mt-4 lg:grid-cols-2">
+          <UPageCard
+            v-for="s in seriesList"
+            :key="s.slug"
+            :to="`/s/${org}/series/${s.slug}`"
+            variant="outline"
+            :ui="{ container: 'p-4 sm:p-4 gap-0' }"
+          >
+            <div class="flex items-start gap-3">
+              <div class="rounded-lg bg-primary/10 p-2.5 shrink-0">
+                <UIcon name="i-lucide-layers" class="size-5 text-primary" />
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="font-semibold text-highlighted leading-snug">{{ s.name }}</p>
+                <p class="text-sm text-muted line-clamp-1 mt-0.5">{{ s.tagline }}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3">
+              <span class="flex items-center gap-1.5 text-sm text-muted">
+                <UIcon name="i-lucide-map-pin" class="size-3.5 shrink-0 text-dimmed" />
+                {{ s.venue }} · {{ s.city }}
+              </span>
+              <UBadge :label="t('storeSeries.eventsInSeries', { n: s.eventSlugs.length })" color="neutral" variant="subtle" size="sm" />
+            </div>
+            <div class="flex items-center justify-between mt-3 pt-3 border-t border-default">
+              <span class="text-sm font-semibold text-highlighted tabular-nums">{{ t('storeSeries.from') }} {{ fmtCzk(Math.min(...s.memberships.map(m => m.price))) }}</span>
+              <span class="flex items-center gap-1 text-sm text-primary font-medium">{{ t('storeSeries.choose') }} <UIcon name="i-lucide-chevron-right" class="size-4" /></span>
             </div>
           </UPageCard>
         </div>

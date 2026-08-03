@@ -6,6 +6,8 @@ import {
   fmtN, pct, EVENTS_META
 } from '~/utils/campaignAnalytics'
 
+definePageMeta({ layout: 'dashboard' })
+
 const t = useT()
 const route = useRoute()
 const slug = computed(() => String(route.params.slug))
@@ -17,7 +19,8 @@ const meta = computed(() =>
 
 useHead({ title: () => `${meta.value.title} · Tickitify` })
 
-/* a draft is an unfinished event — it has no workspace; resume it in the wizard */
+/* a draft is an unfinished event — it has no workspace; resume it in the wizard
+   (the wizard itself restores the draft's series context) */
 if (meta.value.status === 'draft') {
   await navigateTo(`/events/new?draft=${slug.value}`, { replace: true })
 }
@@ -158,121 +161,129 @@ const createCampaign = () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-muted">
-    <AppHeader />
-
-    <UContainer class="max-w-6xl pb-24">
-      <UBreadcrumb
-        :items="[
-          { label: t('workspace.breadcrumbEvents'), icon: 'i-lucide-ticket', to: '/' },
-          { label: meta.title }
-        ]"
-        class="pt-6"
-      />
-
-      <UPageHeader :description="`${meta.venue} · ${meta.when}`" :ui="{ root: 'border-none pt-4 pb-6' }">
-        <template #title>
-          <span class="flex items-center gap-3">
-            {{ meta.title }}
-            <UBadge v-bind="statusBadge" />
-          </span>
+  <UDashboardPanel id="event-workspace">
+    <template #header>
+      <UDashboardNavbar :title="meta.title">
+        <template #leading>
+          <UDashboardSidebarCollapse />
         </template>
-      </UPageHeader>
+      </UDashboardNavbar>
+    </template>
 
-      <UTabs
-        v-model="tab"
-        :items="tabs"
-        :content="false"
-        color="primary"
-        variant="link"
-        class="mb-8"
-      />
+    <template #body>
+      <div class="mx-auto w-full max-w-6xl pb-24">
+        <UBreadcrumb
+          :items="[
+            { label: t('workspace.breadcrumbEvents'), icon: 'i-lucide-ticket', to: '/events' },
+            { label: meta.title }
+          ]"
+          class="pt-6"
+        />
 
-      <!-- ════ Marketing · campaign analytics ════ -->
-      <div v-if="tab === 'marketing'" class="flex flex-col gap-6">
-        <div class="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-semibold text-highlighted">{{ t('workspace.analyticsTitle') }}</h2>
-            <p class="text-sm text-muted mt-0.5">{{ t('workspace.analyticsDesc') }}</p>
-          </div>
-          <div class="flex items-center gap-4">
-            <p v-if="coverage" class="text-sm text-muted">
-              <span class="font-semibold text-highlighted tabular-nums">{{ fmtN(coverage.attributed) }}</span>
-              {{ t('workspace.coverageSuffix', { sold: fmtN(coverage.sold) }) }}
-              <UBadge :label="coverage.pct" color="success" variant="subtle" size="sm" />
-            </p>
-            <USelect v-model="period" :items="periodItems" size="sm" class="w-36" />
-          </div>
-        </div>
+        <UPageHeader :description="`${meta.venue} · ${meta.when}`" :ui="{ root: 'border-none pt-4 pb-6' }">
+          <template #title>
+            <span class="flex items-center gap-3">
+              {{ meta.title }}
+              <UBadge v-bind="statusBadge" />
+            </span>
+          </template>
+        </UPageHeader>
 
-        <FunnelStats :viewed="totals.viewed" :initiated="totals.initiated" :purchased="totals.purchased" />
+        <UTabs
+          v-model="tab"
+          :items="tabs"
+          :content="false"
+          color="primary"
+          variant="link"
+          class="mb-8"
+        />
 
-        <UPageCard variant="outline">
-          <div class="flex flex-wrap items-start justify-between gap-3">
+        <!-- ════ Marketing · campaign analytics ════ -->
+        <div v-if="tab === 'marketing'" class="flex flex-col gap-6">
+          <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p class="text-base font-semibold text-highlighted">{{ t('workspace.campaignsTitle') }}</p>
-              <p class="text-[15px] text-muted mt-1">{{ t('workspace.campaignsHint') }}</p>
+              <h2 class="text-lg font-semibold text-highlighted">{{ t('workspace.analyticsTitle') }}</h2>
+              <p class="text-sm text-muted mt-0.5">{{ t('workspace.analyticsDesc') }}</p>
             </div>
-            <UButton :label="t('workspace.newCampaign')" icon="i-lucide-plus" size="sm" @click="campaignModal = true" />
+            <div class="flex items-center gap-4">
+              <p v-if="coverage" class="text-sm text-muted">
+                <span class="font-semibold text-highlighted tabular-nums">{{ fmtN(coverage.attributed) }}</span>
+                {{ t('workspace.coverageSuffix', { sold: fmtN(coverage.sold) }) }}
+                <UBadge :label="coverage.pct" color="success" variant="subtle" size="sm" />
+              </p>
+              <USelect v-model="period" :items="periodItems" size="sm" class="w-36" />
+            </div>
           </div>
 
-          <UTable
-            v-model:sorting="sorting"
-            :data="rows"
-            :columns="columns"
-            class="mt-3"
-            :ui="{ td: 'py-3', th: 'py-2.5' }"
-            @select="openCampaign"
-          />
-        </UPageCard>
+          <FunnelStats :viewed="totals.viewed" :initiated="totals.initiated" :purchased="totals.purchased" />
 
-        <div class="grid sm:grid-cols-2 gap-6">
-          <UPageCard variant="outline" :title="t('workspace.trafficTitle')" :description="t('workspace.trafficDesc')">
-            <DonutChart :items="trafficItems" :center-label="t('workspace.trafficCenter')" class="mt-3" />
+          <UPageCard variant="outline">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p class="text-base font-semibold text-highlighted">{{ t('workspace.campaignsTitle') }}</p>
+                <p class="text-[15px] text-muted mt-1">{{ t('workspace.campaignsHint') }}</p>
+              </div>
+              <UButton :label="t('workspace.newCampaign')" icon="i-lucide-plus" size="sm" @click="campaignModal = true" />
+            </div>
+
+            <UTable
+              v-model:sorting="sorting"
+              :data="rows"
+              :columns="columns"
+              class="mt-3"
+              :ui="{ td: 'py-3', th: 'py-2.5' }"
+              @select="openCampaign"
+            />
           </UPageCard>
-          <UPageCard variant="outline" :title="t('workspace.salesTitle')" :description="t('workspace.salesDesc')">
-            <DonutChart :items="salesItems" :center-label="t('workspace.salesCenter')" class="mt-3" />
-          </UPageCard>
+
+          <div class="grid sm:grid-cols-2 gap-6">
+            <UPageCard variant="outline" :title="t('workspace.trafficTitle')" :description="t('workspace.trafficDesc')">
+              <DonutChart :items="trafficItems" :center-label="t('workspace.trafficCenter')" class="mt-3" />
+            </UPageCard>
+            <UPageCard variant="outline" :title="t('workspace.salesTitle')" :description="t('workspace.salesDesc')">
+              <DonutChart :items="salesItems" :center-label="t('workspace.salesCenter')" class="mt-3" />
+            </UPageCard>
+          </div>
         </div>
+
+        <EventOverview
+          v-else-if="tab === 'overview'"
+          :slug="slug"
+          :title="meta.title"
+          @open-tab="t => tab = t"
+        />
+        <EventSales v-else-if="tab === 'sales'" />
       </div>
 
-      <EventOverview
-        v-else-if="tab === 'overview'"
-        :slug="slug"
-        :title="meta.title"
-        @open-tab="t => tab = t"
-      />
-      <EventSales v-else-if="tab === 'sales'" />
-    </UContainer>
-
-    <!-- ════ new campaign modal ════ -->
-    <UModal
-      v-model:open="campaignModal"
-      :title="t('workspace.modalTitle')"
-      :description="t('workspace.modalDesc')"
-    >
-      <template #body>
-        <UFormField :label="t('workspace.nameLabel')" required :help="t('workspace.nameHelp')">
-          <UInput
-            v-model="newCampaignName"
-            :placeholder="t('workspace.namePlaceholder')"
-            class="w-full"
-            autofocus
-            @keyup.enter="createCampaign"
-          />
-        </UFormField>
-      </template>
-      <template #footer="{ close }">
-        <div class="flex w-full justify-end gap-2">
-          <UButton :label="t('workspace.cancel')" color="neutral" variant="ghost" @click="close" />
-          <UButton
-            :label="t('workspace.createCampaign')"
-            color="primary"
-            :disabled="!newCampaignName.trim()"
-            @click="createCampaign"
-          />
-        </div>
-      </template>
-    </UModal>
-  </div>
+      <!-- ════ new campaign modal ════ -->
+      <UModal
+        v-model:open="campaignModal"
+        :title="t('workspace.modalTitle')"
+        :description="t('workspace.modalDesc')"
+      >
+        <template #body>
+          <UFormField :label="t('workspace.nameLabel')" required :help="t('workspace.nameHelp')">
+            <UInput
+              v-model="newCampaignName"
+              :placeholder="t('workspace.namePlaceholder')"
+              class="w-full"
+              autofocus
+              @keyup.enter="createCampaign"
+            />
+          </UFormField>
+        </template>
+        <template #footer="{ close }">
+          <div class="flex w-full justify-end gap-2">
+            <UButton :label="t('workspace.cancel')" color="neutral" variant="ghost" @click="close" />
+            <UButton
+              :label="t('workspace.createCampaign')"
+              color="primary"
+              :disabled="!newCampaignName.trim()"
+              @click="createCampaign"
+            />
+          </div>
+        </template>
+      </UModal>
+    </template>
+  </UDashboardPanel>
 </template>

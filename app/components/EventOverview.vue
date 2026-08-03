@@ -69,7 +69,7 @@ const confirmCancel = () => {
     icon: 'i-lucide-calendar-x',
     color: 'warning'
   })
-  navigateTo('/')
+  navigateTo('/events')
 }
 </script>
 

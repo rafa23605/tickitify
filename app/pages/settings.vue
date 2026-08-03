@@ -1,4 +1,6 @@
 <script setup lang="ts">
+definePageMeta({ layout: 'dashboard' })
+
 const t = useT()
 
 useHead({ title: () => `${t('settings.docTitle')} · Tickitify` })
@@ -17,35 +19,31 @@ const tabs = computed(() => [
 </script>
 
 <template>
-  <div class="min-h-screen bg-muted">
-    <AppHeader />
+  <UDashboardPanel id="settings">
+    <template #header>
+      <UDashboardNavbar :title="t('settings.headerTitle')">
+        <template #leading>
+          <UDashboardSidebarCollapse />
+        </template>
+      </UDashboardNavbar>
+    </template>
 
-    <UContainer class="max-w-4xl pb-24">
-      <UBreadcrumb
-        :items="[
-          { label: t('settings.breadcrumbEvents'), icon: 'i-lucide-ticket', to: '/' },
-          { label: t('settings.breadcrumbAccount') }
-        ]"
-        class="pt-6"
-      />
+    <template #body>
+      <div class="mx-auto w-full max-w-4xl">
+        <p class="text-sm text-muted">{{ t('settings.headerDescription') }}</p>
 
-      <UPageHeader
-        :title="t('settings.headerTitle')"
-        :description="t('settings.headerDescription')"
-        :ui="{ root: 'border-none pt-4 pb-6' }"
-      />
+        <UTabs
+          v-model="tab"
+          :items="tabs"
+          :content="false"
+          color="primary"
+          variant="link"
+          class="mt-4 mb-8"
+        />
 
-      <UTabs
-        v-model="tab"
-        :items="tabs"
-        :content="false"
-        color="primary"
-        variant="link"
-        class="mb-8"
-      />
-
-      <AccountPayouts v-if="tab === 'payouts'" />
-      <AccountSettings v-else />
-    </UContainer>
-  </div>
+        <AccountPayouts v-if="tab === 'payouts'" />
+        <AccountSettings v-else />
+      </div>
+    </template>
+  </UDashboardPanel>
 </template>

@@ -7,6 +7,8 @@ import {
 } from '~/utils/campaignAnalytics'
 import type { TrackedLink } from '~/utils/campaignAnalytics'
 
+definePageMeta({ layout: 'dashboard' })
+
 const t = useT()
 const route = useRoute()
 const slug = computed(() => String(route.params.slug))
@@ -146,134 +148,142 @@ const copyPreview = async () => {
 </script>
 
 <template>
-  <div class="min-h-screen bg-muted">
-    <AppHeader />
+  <UDashboardPanel id="campaign">
+    <template #header>
+      <UDashboardNavbar :title="campaign.name">
+        <template #leading>
+          <UDashboardSidebarCollapse />
+        </template>
+      </UDashboardNavbar>
+    </template>
 
-    <UContainer class="max-w-6xl pb-24">
-      <UBreadcrumb
-        :items="[
-          { label: t('campaign.breadcrumbEvents'), icon: 'i-lucide-ticket', to: '/' },
-          { label: eventMeta.title, to: `/events/${slug}` },
-          { label: campaign.name }
-        ]"
-        class="pt-6"
-      />
+    <template #body>
+      <div class="mx-auto w-full max-w-6xl pb-24">
+        <UBreadcrumb
+          :items="[
+            { label: t('campaign.breadcrumbEvents'), icon: 'i-lucide-ticket', to: '/events' },
+            { label: eventMeta.title, to: `/events/${slug}` },
+            { label: campaign.name }
+          ]"
+          class="pt-6"
+        />
 
-      <UPageHeader
-        :title="campaign.name"
-        :description="t('campaign.headerDesc', { n: campaign.links.length, links: campaign.links.length === 1 ? t('campaign.linkSingular') : t('campaign.linkPlural'), event: eventMeta.title })"
-        :ui="{ root: 'border-none pt-4 pb-6' }"
-      />
+        <UPageHeader
+          :title="campaign.name"
+          :description="t('campaign.headerDesc', { n: campaign.links.length, links: campaign.links.length === 1 ? t('campaign.linkSingular') : t('campaign.linkPlural'), event: eventMeta.title })"
+          :ui="{ root: 'border-none pt-4 pb-6' }"
+        />
 
-      <div class="flex flex-col gap-6">
-        <FunnelStats :viewed="totals.viewed" :initiated="totals.initiated" :purchased="totals.purchased" />
+        <div class="flex flex-col gap-6">
+          <FunnelStats :viewed="totals.viewed" :initiated="totals.initiated" :purchased="totals.purchased" />
 
-        <UPageCard variant="outline">
-          <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p class="text-base font-semibold text-highlighted">{{ t('campaign.linksTitle') }}</p>
-              <p class="text-[15px] text-muted mt-1">{{ t('campaign.linksDesc') }}</p>
+          <UPageCard variant="outline">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p class="text-base font-semibold text-highlighted">{{ t('campaign.linksTitle') }}</p>
+                <p class="text-[15px] text-muted mt-1">{{ t('campaign.linksDesc') }}</p>
+              </div>
+              <UButton :label="t('campaign.newLink')" icon="i-lucide-plus" size="sm" @click="linkModal = true" />
             </div>
-            <UButton :label="t('campaign.newLink')" icon="i-lucide-plus" size="sm" @click="linkModal = true" />
-          </div>
 
-          <UTable
-            v-if="campaign.links.length"
-            v-model:sorting="sorting"
-            :data="campaign.links"
-            :columns="columns"
-            class="mt-3"
-            :ui="{ td: 'py-3', th: 'py-2.5' }"
-          />
-          <UEmpty
-            v-else
-            icon="i-lucide-link"
-            :title="t('campaign.emptyTitle')"
-            :description="t('campaign.emptyDesc')"
-            :actions="[{ label: t('campaign.newLink'), icon: 'i-lucide-plus', onClick: () => { linkModal = true } }]"
-            class="py-10"
-          />
-        </UPageCard>
-
-        <template v-if="campaign.links.length">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-lg font-semibold text-highlighted">{{ t('campaign.breakdownTitle') }}</h2>
-              <p class="text-sm text-muted mt-0.5">{{ t('campaign.breakdownDesc') }}</p>
-            </div>
-            <UTabs
-              v-model="groupBy"
-              :items="groupTabs"
-              :content="false"
-              color="neutral"
-              size="sm"
-              class="w-56"
+            <UTable
+              v-if="campaign.links.length"
+              v-model:sorting="sorting"
+              :data="campaign.links"
+              :columns="columns"
+              class="mt-3"
+              :ui="{ td: 'py-3', th: 'py-2.5' }"
             />
-          </div>
+            <UEmpty
+              v-else
+              icon="i-lucide-link"
+              :title="t('campaign.emptyTitle')"
+              :description="t('campaign.emptyDesc')"
+              :actions="[{ label: t('campaign.newLink'), icon: 'i-lucide-plus', onClick: () => { linkModal = true } }]"
+              class="py-10"
+            />
+          </UPageCard>
 
-          <div class="grid sm:grid-cols-2 gap-6">
-            <UPageCard variant="outline" :title="t('campaign.trafficTitle')" :description="t('campaign.trafficDesc', { by: groupBy === 'source' ? t('campaign.groupSource') : t('campaign.groupMedium') })">
-              <DonutChart :items="trafficItems" :center-label="t('campaign.trafficCenter')" class="mt-3" />
-            </UPageCard>
-            <UPageCard variant="outline" :title="t('campaign.salesTitle')" :description="t('campaign.salesDesc', { by: groupBy === 'source' ? t('campaign.groupSource') : t('campaign.groupMedium') })">
-              <DonutChart :items="salesItems" :center-label="t('campaign.salesCenter')" class="mt-3" />
-            </UPageCard>
+          <template v-if="campaign.links.length">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-semibold text-highlighted">{{ t('campaign.breakdownTitle') }}</h2>
+                <p class="text-sm text-muted mt-0.5">{{ t('campaign.breakdownDesc') }}</p>
+              </div>
+              <UTabs
+                v-model="groupBy"
+                :items="groupTabs"
+                :content="false"
+                color="neutral"
+                size="sm"
+                class="w-56"
+              />
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-6">
+              <UPageCard variant="outline" :title="t('campaign.trafficTitle')" :description="t('campaign.trafficDesc', { by: groupBy === 'source' ? t('campaign.groupSource') : t('campaign.groupMedium') })">
+                <DonutChart :items="trafficItems" :center-label="t('campaign.trafficCenter')" class="mt-3" />
+              </UPageCard>
+              <UPageCard variant="outline" :title="t('campaign.salesTitle')" :description="t('campaign.salesDesc', { by: groupBy === 'source' ? t('campaign.groupSource') : t('campaign.groupMedium') })">
+                <DonutChart :items="salesItems" :center-label="t('campaign.salesCenter')" class="mt-3" />
+              </UPageCard>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- ════ new tracking link modal ════ -->
+      <UModal
+        v-model:open="linkModal"
+        :title="t('campaign.modalTitle')"
+        :description="t('campaign.modalDesc')"
+      >
+        <template #body>
+          <div class="flex flex-col gap-4">
+            <UFormField :label="t('campaign.labelField')" required :help="t('campaign.labelHelp')">
+              <UInput v-model="linkForm.label" :placeholder="t('campaign.labelPlaceholder')" class="w-full" autofocus />
+            </UFormField>
+
+            <div class="grid grid-cols-2 gap-4">
+              <UFormField :label="t('campaign.sourceField')" required :help="t('campaign.sourceHelp')">
+                <UInputMenu
+                  v-model="linkForm.source"
+                  :items="sourceItems"
+                  create-item
+                  :placeholder="t('campaign.sourcePlaceholder')"
+                  class="w-full"
+                  @create="onCreateSource"
+                />
+              </UFormField>
+              <UFormField :label="t('campaign.mediumField')" required :help="t('campaign.mediumHelp')">
+                <USelect v-model="linkForm.medium" :items="MEDIUMS" :placeholder="t('campaign.mediumPlaceholder')" class="w-full" />
+              </UFormField>
+            </div>
+
+            <UFormField :label="t('campaign.urlField')" :help="t('campaign.urlHelp')">
+              <div class="flex items-start gap-2">
+                <div class="flex-1 rounded-md bg-elevated px-3 py-2.5 font-mono text-xs text-muted break-all">
+                  {{ previewUrl }}
+                </div>
+                <UButton
+                  icon="i-lucide-copy"
+                  color="neutral"
+                  variant="subtle"
+                  :aria-label="t('campaign.copyUrlAria')"
+                  :disabled="!linkValid"
+                  @click="copyPreview"
+                />
+              </div>
+            </UFormField>
           </div>
         </template>
-      </div>
-    </UContainer>
-
-    <!-- ════ new tracking link modal ════ -->
-    <UModal
-      v-model:open="linkModal"
-      :title="t('campaign.modalTitle')"
-      :description="t('campaign.modalDesc')"
-    >
-      <template #body>
-        <div class="flex flex-col gap-4">
-          <UFormField :label="t('campaign.labelField')" required :help="t('campaign.labelHelp')">
-            <UInput v-model="linkForm.label" :placeholder="t('campaign.labelPlaceholder')" class="w-full" autofocus />
-          </UFormField>
-
-          <div class="grid grid-cols-2 gap-4">
-            <UFormField :label="t('campaign.sourceField')" required :help="t('campaign.sourceHelp')">
-              <UInputMenu
-                v-model="linkForm.source"
-                :items="sourceItems"
-                create-item
-                :placeholder="t('campaign.sourcePlaceholder')"
-                class="w-full"
-                @create="onCreateSource"
-              />
-            </UFormField>
-            <UFormField :label="t('campaign.mediumField')" required :help="t('campaign.mediumHelp')">
-              <USelect v-model="linkForm.medium" :items="MEDIUMS" :placeholder="t('campaign.mediumPlaceholder')" class="w-full" />
-            </UFormField>
+        <template #footer="{ close }">
+          <div class="flex w-full justify-end gap-2">
+            <UButton :label="t('campaign.cancel')" color="neutral" variant="ghost" @click="close" />
+            <UButton :label="t('campaign.createLink')" color="primary" :disabled="!linkValid" @click="createLink" />
           </div>
-
-          <UFormField :label="t('campaign.urlField')" :help="t('campaign.urlHelp')">
-            <div class="flex items-start gap-2">
-              <div class="flex-1 rounded-md bg-elevated px-3 py-2.5 font-mono text-xs text-muted break-all">
-                {{ previewUrl }}
-              </div>
-              <UButton
-                icon="i-lucide-copy"
-                color="neutral"
-                variant="subtle"
-                :aria-label="t('campaign.copyUrlAria')"
-                :disabled="!linkValid"
-                @click="copyPreview"
-              />
-            </div>
-          </UFormField>
-        </div>
-      </template>
-      <template #footer="{ close }">
-        <div class="flex w-full justify-end gap-2">
-          <UButton :label="t('campaign.cancel')" color="neutral" variant="ghost" @click="close" />
-          <UButton :label="t('campaign.createLink')" color="primary" :disabled="!linkValid" @click="createLink" />
-        </div>
-      </template>
-    </UModal>
-  </div>
+        </template>
+      </UModal>
+    </template>
+  </UDashboardPanel>
 </template>

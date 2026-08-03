@@ -13,6 +13,8 @@ export interface AdminEvent {
   capacity?: number
   revenue?: string
   note?: { k: string, n: number }
+  /** slug of the event series this event belongs to */
+  series?: string
 }
 
 const props = defineProps<{ event: AdminEvent }>()
@@ -25,8 +27,12 @@ const noteText = computed(() =>
 /** a draft is an unfinished event — open it in the creation wizard, not the workspace */
 const target = computed(() =>
   props.event.status === 'draft'
-    ? `/events/new?draft=${props.event.slug}`
+    ? `/events/new?draft=${props.event.slug}${props.event.series ? `&series=${props.event.series}` : ''}`
     : `/events/${props.event.slug}`
+)
+
+const seriesName = computed(() =>
+  props.event.series ? seriesBySlug(props.event.series)?.name : undefined
 )
 
 const badge = computed(() => {
@@ -61,6 +67,15 @@ const fmt = (n: number) => n.toLocaleString('cs-CZ')
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2.5">
           <UBadge v-bind="badge" size="sm" />
+          <UBadge
+            v-if="seriesName"
+            :label="seriesName"
+            icon="i-lucide-layers"
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="max-w-48 truncate"
+          />
           <span v-if="event.status === 'draft' && event.note" class="text-xs text-dimmed">{{ noteText }}</span>
         </div>
         <p class="text-[15px] font-semibold text-highlighted truncate mt-1.5">{{ event.title }}</p>

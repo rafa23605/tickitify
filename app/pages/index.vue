@@ -1,139 +1,157 @@
 <script setup lang="ts">
+import { h } from 'vue'
+import type { TableColumn } from '@nuxt/ui'
+import { REVENUE_SERIES, TILES, RECENT_ORDERS } from '~/utils/dashboard'
+import type { RangeKey, RevenuePoint, RecentOrder } from '~/utils/dashboard'
+
+definePageMeta({ layout: 'dashboard' })
+
+const UBadge = resolveComponent('UBadge')
+
 const t = useT()
-useHead({ title: () => `${t('events.title')} · Tickitify` })
+useHead({ title: () => `${t('dashboard.docTitle')} · Tickitify` })
 
-/** Prototype-only switch between the two screen states */
-const demoState = ref<'season' | 'empty'>('season')
+/* ——— toolbar filters ——— */
+const range = ref<RangeKey>('14d')
+const period = ref<'daily' | 'weekly'>('daily')
 
-const events = useAdminEvents()
-
-const tab = ref('all')
-
-const counts = computed(() => ({
-  all: events.value.length,
-  published: events.value.filter(e => e.status === 'published').length,
-  drafts: events.value.filter(e => e.status === 'draft').length,
-  completed: events.value.filter(e => e.status === 'completed').length,
-  cancelled: events.value.filter(e => e.status === 'cancelled').length
-}))
-
-const tabItems = computed(() => [
-  { label: t('events.tabs.all'), value: 'all', badge: counts.value.all },
-  { label: t('events.tabs.published'), value: 'published', badge: counts.value.published },
-  { label: t('events.tabs.drafts'), value: 'drafts', badge: counts.value.drafts },
-  { label: t('events.tabs.completed'), value: 'completed', badge: counts.value.completed },
-  { label: t('events.tabs.cancelled'), value: 'cancelled', badge: counts.value.cancelled }
+const rangeItems = computed(() => [
+  { label: t('dashboard.range14'), value: '14d' },
+  { label: t('dashboard.range30'), value: '30d' },
+  { label: t('dashboard.rangeSeason'), value: 'season' }
 ])
 
-const visible = computed(() => {
-  switch (tab.value) {
-    case 'published': return events.value.filter(e => e.status === 'published')
-    case 'drafts': return events.value.filter(e => e.status === 'draft')
-    case 'completed': return events.value.filter(e => e.status === 'completed')
-    case 'cancelled': return events.value.filter(e => e.status === 'cancelled')
-    default: return events.value
+const periodItems = computed(() => [
+  { label: t('dashboard.periodDaily'), value: 'daily' },
+  { label: t('dashboard.periodWeekly'), value: 'weekly' }
+])
+
+/** range picks the series; weekly period sums consecutive 7-day chunks (season data is already weekly) */
+const visiblePoints = computed<RevenuePoint[]>(() => {
+  const pts = REVENUE_SERIES[range.value]
+  if (period.value === 'weekly' && range.value !== 'season') {
+    const grouped: RevenuePoint[] = []
+    for (let i = 0; i < pts.length; i += 7) {
+      const chunk = pts.slice(i, i + 7)
+      grouped.push({ label: chunk[0]!.label, value: chunk.reduce((s, p) => s + p.value, 0) })
+    }
+    return grouped
   }
+  return pts
 })
 
-const emptyActions = computed(() => [
-  { label: t('events.createFirst'), icon: 'i-lucide-plus', size: 'lg' as const, to: '/events/new' }
-])
+const revenueTotal = computed(() => visiblePoints.value.reduce((s, p) => s + p.value, 0))
 
-const wizardSteps = computed(() => [
-  { title: t('events.steps.detailsT'), description: t('events.steps.detailsD'), icon: 'i-lucide-file-text' },
-  { title: t('events.steps.typesT'), description: t('events.steps.typesD'), icon: 'i-lucide-tags' },
-  { title: t('events.steps.seatsT'), description: t('events.steps.seatsD'), icon: 'i-lucide-armchair' },
-  { title: t('events.steps.publishT'), description: t('events.steps.publishD'), icon: 'i-lucide-rocket' }
+/* ——— recent orders table ——— */
+const columns = computed<TableColumn<RecentOrder>[]>(() => [
+  {
+    accessorKey: 'id',
+    header: t('dashboard.colOrder'),
+    cell: ({ row }) => h('span', { class: 'font-medium text-highlighted tabular-nums' }, `#${row.original.id}`)
+  },
+  {
+    accessorKey: 'dateLabel',
+    header: t('dashboard.colDate'),
+    cell: ({ row }) => h('span', { class: 'block tabular-nums text-muted' }, row.original.dateLabel)
+  },
+  {
+    id: 'status',
+    header: t('dashboard.colStatus'),
+    cell: ({ row }) => h(UBadge, {
+      label: row.original.status === 'paid' ? t('dashboard.statusPaid') : t('dashboard.statusFailed'),
+      color: row.original.status === 'paid' ? 'success' : 'error',
+      variant: 'subtle',
+      size: 'sm'
+    })
+  },
+  { accessorKey: 'event', header: t('dashboard.colEvent') },
+  {
+    accessorKey: 'email',
+    header: t('dashboard.colBuyer'),
+    cell: ({ row }) => h('span', { class: 'text-muted' }, row.original.email)
+  },
+  {
+    accessorKey: 'amount',
+    header: () => h('span', { class: 'block text-right' }, t('dashboard.colAmount')),
+    cell: ({ row }) => h('span', { class: 'block text-right tabular-nums font-semibold text-highlighted' }, `${row.original.amount.toLocaleString('cs-CZ')} Kč`)
+  }
 ])
 </script>
 
 <template>
-  <div class="min-h-screen bg-muted">
-    <AppHeader />
+  <UDashboardPanel id="home">
+    <template #header>
+      <UDashboardNavbar :title="t('dashboard.title')">
+        <template #leading>
+          <UDashboardSidebarCollapse />
+        </template>
+        <template #right>
+          <UButton :label="t('dashboard.newEvent')" icon="i-lucide-plus" color="primary" to="/events/new" />
+        </template>
+      </UDashboardNavbar>
 
-    <UContainer class="max-w-4xl pb-24">
-      <!-- ════ STATE A · active season ════ -->
-      <main v-if="demoState === 'season'">
-        <UPageHeader
-          :headline="t('common.federation')"
-          :title="t('events.title')"
-          :description="t('events.thisWeek', { n: 2 })"
-          :links="[{ label: t('events.newEvent'), icon: 'i-lucide-plus', color: 'primary', variant: 'solid', to: '/events/new' }]"
-          :ui="{ root: 'border-none py-8' }"
-        />
-
-        <UTabs
-          v-model="tab"
-          :items="tabItems"
-          :content="false"
-          color="primary"
-          variant="link"
-          class="mb-6"
-        />
-
-        <section class="flex flex-col gap-3" aria-label="Your events">
-          <EventRow v-for="ev in visible" :key="ev.slug" :event="ev" />
-        </section>
-      </main>
-
-      <!-- ════ STATE B · first login, no events ════ -->
-      <main v-else>
-        <UPageHeader
-          :headline="t('common.federation')"
-          :title="t('events.title')"
-          :ui="{ root: 'border-none py-8' }"
-        />
-
-        <UPageCard variant="outline" :ui="{ container: 'py-12' }">
-          <UEmpty
-            icon="i-lucide-calendar-plus"
-            :title="t('events.emptyTitle')"
-            :description="t('events.emptyDesc')"
-            size="lg"
-            :actions="emptyActions"
+      <UDashboardToolbar>
+        <template #left>
+          <USelect
+            v-model="range"
+            :items="rangeItems"
+            variant="ghost"
+            icon="i-lucide-calendar"
+            class="w-44"
           />
-        </UPageCard>
+          <USelect
+            v-model="period"
+            :items="periodItems"
+            variant="ghost"
+            class="w-28"
+          />
+        </template>
+      </UDashboardToolbar>
+    </template>
 
+    <template #body>
+      <div class="mx-auto w-full max-w-5xl flex flex-col gap-6">
+        <!-- stat tiles -->
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div
+            v-for="tile in TILES"
+            :key="tile.key"
+            class="rounded-lg ring ring-default bg-default p-4"
+          >
+            <div class="flex items-center gap-2.5">
+              <span class="rounded-full bg-primary/10 text-primary p-2">
+                <UIcon :name="tile.icon" class="size-4 block" />
+              </span>
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t(`dashboard.${tile.key}`) }}</p>
+            </div>
+            <div class="flex items-baseline gap-2 mt-3">
+              <p class="text-2xl font-semibold text-highlighted tabular-nums">{{ tile.value }}</p>
+              <UBadge :label="tile.delta" :color="tile.deltaColor" variant="subtle" size="sm" />
+            </div>
+          </div>
+        </div>
+
+        <!-- revenue -->
+        <div class="rounded-lg ring ring-default bg-default p-4 sm:p-6">
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('dashboard.revenueTitle') }}</p>
+          <p class="text-3xl font-semibold text-highlighted tabular-nums mt-1">{{ revenueTotal.toLocaleString('cs-CZ') }} Kč</p>
+          <RevenueChart :points="visiblePoints" class="mt-6" />
+        </div>
+
+        <!-- recent orders -->
         <UPageCard
-          variant="subtle"
-          :title="t('events.stepsTitle')"
-          :description="t('events.stepsDesc')"
-          class="mt-6"
+          variant="outline"
+          :title="t('dashboard.recentTitle')"
+          :description="t('dashboard.recentDesc')"
         >
-          <UStepper
-            :items="wizardSteps"
-            disabled
-            color="neutral"
-            size="sm"
-            class="w-full mt-2"
+          <UTable
+            :data="RECENT_ORDERS"
+            :columns="columns"
+            class="mt-2"
+            :ui="{ td: 'py-3', th: 'py-2.5' }"
           />
-
-          <USeparator class="mt-6 mb-4" />
-          <p class="text-xs text-muted">
-            {{ t('events.payoutNotePre') }}
-            <ULink to="/settings" class="text-primary">{{ t('events.connectStripe') }}</ULink>
-            {{ t('events.payoutNotePost') }}
-          </p>
         </UPageCard>
-      </main>
-    </UContainer>
-
-    <!-- prototype state switcher (not part of the design) -->
-    <div class="fixed bottom-5 right-5 z-50">
-      <UFieldGroup size="sm" class="shadow-lg">
-        <UButton
-          :label="t('events.demoFirst')"
-          color="neutral"
-          :variant="demoState === 'empty' ? 'solid' : 'outline'"
-          @click="demoState = 'empty'"
-        />
-        <UButton
-          :label="t('events.demoActive')"
-          color="neutral"
-          :variant="demoState === 'season' ? 'solid' : 'outline'"
-          @click="demoState = 'season'"
-        />
-      </UFieldGroup>
-    </div>
-  </div>
+      </div>
+    </template>
+  </UDashboardPanel>
 </template>

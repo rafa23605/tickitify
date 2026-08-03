@@ -14,8 +14,8 @@ export interface SeatStyle {
   letter: string
 }
 
-/** edit-mode lock states; create mode never sets them */
-export type SeatLock = 'sold' | 'existing' | null
+/** lock states: 'sold'/'existing' in edit mode, 'membership' for series-locked seats */
+export type SeatLock = 'sold' | 'existing' | 'membership' | null
 
 const props = defineProps<{
   sector: SeatingSector
@@ -50,6 +50,7 @@ const seatClass = (r: number, s: number) => {
   const k = seatKey(r, s)
   const lock = lockOf(r, s)
   if (lock === 'sold') return 'bg-accented text-muted cursor-not-allowed'
+  if (lock === 'membership') return 'bg-primary/10 text-primary cursor-not-allowed'
   if (lock === 'existing') {
     const t = props.assignments[k]
     return [props.styles[t ?? '']?.bg, props.styles[t ?? '']?.text, 'opacity-85 cursor-not-allowed']
@@ -63,7 +64,9 @@ const seatClass = (r: number, s: number) => {
 }
 
 const seatLetter = (r: number, s: number) => {
-  if (lockOf(r, s) === 'sold') return '·'
+  const lock = lockOf(r, s)
+  if (lock === 'sold') return '·'
+  if (lock === 'membership') return 'A'
   const t = props.assignments[seatKey(r, s)]
   return t ? (props.styles[t]?.letter ?? '') : ''
 }
