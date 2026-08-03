@@ -111,8 +111,8 @@ const notFoundActions = computed(() => [
             <h2 class="font-semibold text-highlighted">{{ t('series.eventsTitle') }}</h2>
             <p class="text-sm text-muted mt-0.5">{{ t('series.eventsDesc') }}</p>
 
-            <div v-if="events.length" class="flex flex-col gap-3 mt-4">
-              <EventRow v-for="ev in events" :key="ev.slug" :event="ev" />
+            <div v-if="events.length" class="mt-4">
+              <EventsTable :events="events" hide-series-chip />
             </div>
             <UPageCard v-else variant="outline" :ui="{ container: 'py-8' }" class="mt-4">
               <UEmpty

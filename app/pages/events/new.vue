@@ -757,7 +757,7 @@ const prefill = () => {
                   {{ tt.name }}
                 </span>
                 <span v-if="series" class="flex items-center gap-1.5">
-                  <span class="size-4 rounded bg-primary/10 text-primary flex items-center justify-center"><UIcon name="i-lucide-lock" class="size-2.5" /></span> {{ t('series.legendMembership') }}
+                  <span class="size-4 rounded bg-primary/10 text-primary flex items-center justify-center text-[9px] font-semibold">A</span> {{ t('series.legendMembership') }}
                 </span>
                 <span class="flex items-center gap-1.5">
                   <span class="size-4 rounded bg-elevated ring-2 ring-primary ring-offset-1 ring-offset-(--ui-bg)" /> {{ t('wizard.legendSelected') }}

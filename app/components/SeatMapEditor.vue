@@ -70,7 +70,7 @@ const seatClass = (r: number, s: number) => {
 const seatLetter = (r: number, s: number) => {
   const lock = lockOf(r, s)
   if (lock === 'sold') return '·'
-  if (lock === 'membership') return ''
+  if (lock === 'membership') return 'A'
   const t = props.assignments[seatKey(r, s)]
   return t ? (props.styles[t]?.letter ?? '') : ''
 }
@@ -104,12 +104,7 @@ const seatLetter = (r: number, s: number) => {
         :aria-pressed="!!selected[seatKey(r - 1, s - 1)]"
         @click="onSeatClick(r - 1, s - 1)"
       >
-        <UIcon
-          v-if="lockOf(r - 1, s - 1) === 'membership'"
-          name="i-lucide-lock"
-          :class="size === 'lg' ? 'size-3.5' : 'size-3'"
-        />
-        <template v-else>{{ seatLetter(r - 1, s - 1) }}</template>
+        {{ seatLetter(r - 1, s - 1) }}
       </button>
     </div>
   </div>

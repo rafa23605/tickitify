@@ -1,4 +1,20 @@
-import type { AdminEvent } from '~/components/EventRow.vue'
+export interface AdminEvent {
+  slug: string
+  title: string
+  venue: string
+  city: string
+  day: string
+  month: string
+  weekday: string
+  time: string
+  status: 'published' | 'draft' | 'completed' | 'cancelled'
+  sold?: number
+  capacity?: number
+  revenue?: string
+  note?: { k: string, n: number }
+  /** slug of the event series this event belongs to */
+  series?: string
+}
 
 /** Session-scoped admin events list — shared by the Events list and the draft wizard. */
 export const useAdminEvents = () =>
