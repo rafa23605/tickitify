@@ -17,18 +17,45 @@ useHead({ title: () => `${series.value?.name ?? t('series.title')} · Tickitify`
 const adminEvents = useAdminEvents()
 const events = computed(() => adminEvents.value.filter(e => e.series === slug.value))
 
-/* ——— no long lists on the series page: one next event + lifecycle counts,
-   the full season lives in /events pre-filtered by this series ——— */
-const evCounts = computed(() => [
-  { key: 'upcoming', label: t('series.evFilterUpcoming'), n: events.value.filter(e => e.status === 'published').length },
-  { key: 'drafts', label: t('series.evFilterDrafts'), n: events.value.filter(e => e.status === 'draft').length },
-  { key: 'past', label: t('series.evFilterPast'), n: events.value.filter(e => e.status === 'completed' || e.status === 'cancelled').length }
-].filter(c => c.n > 0))
+/* ——— series is a mini-workspace, same tab pattern as the event workspace ——— */
+const tab = ref('overview')
+const tabs = computed(() => [
+  { label: t('series.tabOverview'), value: 'overview' },
+  { label: t('series.tabEvents'), value: 'events', badge: events.value.length || undefined },
+  { label: t('series.tabMemberships'), value: 'memberships', badge: series.value?.memberships.length || undefined }
+])
+
+/* ——— overview tab ——— */
+const fmtKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`
+const soldTotal = computed(() => (series.value ? membershipsSold(series.value) : 0))
+const capTotal = computed(() => (series.value ? membershipsTotal(series.value) : 0))
+const revenueTotal = computed(() => (series.value ? membershipRevenue(series.value) : 0))
 const nextEvent = computed(() => events.value.find(e => e.status === 'published'))
 
-const UProgress = resolveComponent('UProgress')
+/* ——— events tab: lifecycle filter, the full list lives here, not on the overview ——— */
+const evFilter = ref('all')
+const evCounts = computed(() => ({
+  upcoming: events.value.filter(e => e.status === 'published').length,
+  drafts: events.value.filter(e => e.status === 'draft').length,
+  past: events.value.filter(e => e.status === 'completed' || e.status === 'cancelled').length
+}))
+const evFilterItems = computed(() => [
+  { label: `${t('series.evFilterAll')} (${events.value.length})`, value: 'all' },
+  { label: `${t('series.evFilterUpcoming')} (${evCounts.value.upcoming})`, value: 'upcoming' },
+  { label: `${t('series.evFilterDrafts')} (${evCounts.value.drafts})`, value: 'drafts' },
+  { label: `${t('series.evFilterPast')} (${evCounts.value.past})`, value: 'past' }
+])
+const evFiltered = computed(() => {
+  switch (evFilter.value) {
+    case 'upcoming': return events.value.filter(e => e.status === 'published')
+    case 'drafts': return events.value.filter(e => e.status === 'draft')
+    case 'past': return events.value.filter(e => e.status === 'completed' || e.status === 'cancelled')
+    default: return events.value
+  }
+})
 
-const fmtKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`
+/* ——— memberships tab ——— */
+const UProgress = resolveComponent('UProgress')
 
 const columns = computed<TableColumn<MembershipOffer>[]>(() => [
   {
@@ -102,7 +129,7 @@ const notFoundActions = computed(() => [
     </template>
 
     <template #body>
-      <div class="w-full">
+      <div class="w-full pb-24">
         <template v-if="series">
           <!-- header block -->
           <UBreadcrumb
@@ -112,57 +139,75 @@ const notFoundActions = computed(() => [
             ]"
           />
 
-          <div class="mt-4">
-            <p class="flex items-center gap-1.5 text-sm text-muted">
-              <UIcon name="i-lucide-map-pin" class="size-3.5 shrink-0 text-dimmed" />
-              {{ series.venue }} · {{ series.city }}
-              <template v-if="series.tagline">
-                <span class="text-dimmed">·</span>
-                {{ series.tagline }}
-              </template>
-            </p>
-            <p class="flex items-center gap-1.5 text-xs text-dimmed mt-2">
+          <p class="flex items-center gap-1.5 text-sm text-muted mt-4">
+            <UIcon name="i-lucide-map-pin" class="size-3.5 shrink-0 text-dimmed" />
+            {{ series.venue }} · {{ series.city }}
+            <template v-if="series.tagline">
+              <span class="text-dimmed">·</span>
+              {{ series.tagline }}
+            </template>
+          </p>
+
+          <UTabs
+            v-model="tab"
+            :items="tabs"
+            :content="false"
+            color="primary"
+            variant="link"
+            class="mt-6 mb-8"
+          />
+
+          <!-- ════ Přehled ════ -->
+          <div v-if="tab === 'overview'" class="flex flex-col gap-6">
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div class="rounded-lg ring ring-default bg-default p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('series.tileSold') }}</p>
+                <p class="text-2xl font-semibold text-highlighted tabular-nums mt-2">
+                  {{ soldTotal.toLocaleString('cs-CZ') }}<span class="text-muted text-base font-normal"> / {{ capTotal.toLocaleString('cs-CZ') }}</span>
+                </p>
+                <UProgress :model-value="soldTotal" :max="capTotal" size="sm" class="mt-2" />
+              </div>
+              <div class="rounded-lg ring ring-default bg-default p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('series.tileRevenue') }}</p>
+                <p class="text-2xl font-semibold text-highlighted tabular-nums mt-2">{{ fmtKc(revenueTotal) }}</p>
+                <p class="text-xs text-muted mt-1">{{ t('series.membershipsSold', { sold: soldTotal, total: capTotal }) }}</p>
+              </div>
+              <div class="rounded-lg ring ring-default bg-default p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('series.tileEvents') }}</p>
+                <p class="text-2xl font-semibold text-highlighted tabular-nums mt-2">{{ events.length }}</p>
+                <p class="text-xs text-muted mt-1">
+                  {{ t('series.onSaleCount', { n: evCounts.upcoming }) }} · {{ t('series.draftsCount', { n: evCounts.drafts }) }}
+                </p>
+              </div>
+            </div>
+
+            <!-- next event — the only event row outside the Events tab -->
+            <div>
+              <h3 class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('series.evNextTitle') }}</h3>
+              <EventsTable v-if="nextEvent" :events="[nextEvent]" hide-series-chip class="mt-1" />
+              <p v-else class="text-sm text-muted mt-2">{{ t('series.evNoUpcoming') }}</p>
+            </div>
+
+            <p class="flex items-center gap-1.5 text-xs text-dimmed">
               <UIcon name="i-lucide-info" class="size-3.5 shrink-0" />
               {{ t('series.alsoInEvents') }}
             </p>
           </div>
 
-          <!-- events in this series -->
-          <section class="mt-8" aria-label="Series events">
-            <div>
-              <h2 class="font-semibold text-highlighted">{{ t('series.eventsTitle') }}</h2>
-              <p class="text-sm text-muted mt-0.5">{{ t('series.eventsDesc') }}</p>
+          <!-- ════ Události ════ -->
+          <div v-else-if="tab === 'events'" class="flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p class="text-sm text-muted">{{ t('series.eventsDesc') }}</p>
+              <USelect
+                v-model="evFilter"
+                :items="evFilterItems"
+                size="sm"
+                class="w-44"
+              />
             </div>
 
-            <div v-if="events.length" class="mt-4">
-              <!-- lifecycle counts + jump to the filtered global list -->
-              <div class="flex flex-wrap items-center gap-2">
-                <UBadge
-                  v-for="c in evCounts"
-                  :key="c.key"
-                  :label="`${c.label} · ${c.n}`"
-                  color="neutral"
-                  variant="subtle"
-                />
-                <UButton
-                  :label="t('series.evAllInList', { n: events.length })"
-                  color="neutral"
-                  variant="ghost"
-                  size="sm"
-                  trailing-icon="i-lucide-arrow-right"
-                  :to="`/events?series=${slug}`"
-                  class="ms-auto"
-                />
-              </div>
-
-              <!-- only the next event gets a row — no long lists here -->
-              <div class="mt-5">
-                <h3 class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('series.evNextTitle') }}</h3>
-                <EventsTable v-if="nextEvent" :events="[nextEvent]" hide-series-chip class="mt-1" />
-                <p v-else class="text-sm text-muted mt-2">{{ t('series.evNoUpcoming') }}</p>
-              </div>
-            </div>
-            <UPageCard v-else variant="outline" :ui="{ container: 'py-8' }" class="mt-4">
+            <EventsTable v-if="evFiltered.length" :events="evFiltered" hide-series-chip />
+            <UPageCard v-else-if="!events.length" variant="outline" :ui="{ container: 'py-8' }">
               <UEmpty
                 icon="i-lucide-calendar-plus"
                 :title="t('series.eventsEmpty')"
@@ -170,15 +215,12 @@ const notFoundActions = computed(() => [
                 :actions="[{ label: t('series.newEventInSeries'), icon: 'i-lucide-plus', to: `/events/new?series=${slug}` }]"
               />
             </UPageCard>
-          </section>
+          </div>
 
-          <!-- memberships -->
-          <UPageCard variant="outline" class="mt-8">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p class="font-semibold text-highlighted">{{ t('series.membershipsTitle') }}</p>
-                <p class="text-sm text-muted mt-0.5">{{ t('series.membershipsDesc') }}</p>
-              </div>
+          <!-- ════ Abonementy ════ -->
+          <div v-else class="flex flex-col gap-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <p class="text-sm text-muted">{{ t('series.membershipsDesc') }}</p>
               <UButton
                 :label="t('series.newMembership')"
                 icon="i-lucide-plus"
@@ -193,16 +235,15 @@ const notFoundActions = computed(() => [
               v-if="series.memberships.length"
               :data="series.memberships"
               :columns="columns"
-              class="mt-2"
               :ui="{ td: 'py-3', th: 'py-2.5' }"
             />
-            <p v-else class="text-sm text-muted mt-4">{{ t('series.membershipsEmpty') }}</p>
+            <p v-else class="text-sm text-muted">{{ t('series.membershipsEmpty') }}</p>
 
-            <p class="flex items-center gap-1.5 text-xs text-muted mt-3">
-              <UIcon name="i-lucide-lock" class="size-3.5 shrink-0" />
+            <p class="flex items-center gap-1.5 text-xs text-muted">
+              <UIcon name="i-lucide-info" class="size-3.5 shrink-0" />
               {{ t('series.lockNote') }}
             </p>
-          </UPageCard>
+          </div>
         </template>
 
         <!-- unknown slug -->
