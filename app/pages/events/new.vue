@@ -84,8 +84,6 @@ const form = reactive({
   standingConfig: {} as Record<string, { typeId: string, capacity: number | null }>
 })
 
-const editingSale = ref(false)
-
 const venue = computed(() => venues.find(v => v.id === form.venueId))
 const selectedSeating = computed(() => venue.value?.seating.filter(s => form.sectorsSelected.includes(s.id)) ?? [])
 const selectedStanding = computed(() => venue.value?.standing.filter(s => form.sectorsSelected.includes(s.id)) ?? [])
@@ -651,6 +649,15 @@ const prefill = () => {
 
             <USeparator class="my-4" />
 
+            <UFormField :label="t('wizard.saleStartLabel')" :help="t('wizard.saleStartHelp')">
+              <div class="flex gap-2">
+                <UInputDate v-model="form.saleDate" locale="cs-CZ" class="flex-1" />
+                <UInputTime v-model="form.saleTime" locale="cs-CZ" class="w-24" />
+              </div>
+            </UFormField>
+
+            <USeparator class="my-4" />
+
             <div v-if="validTypes.length" class="flex flex-col gap-2">
               <div
                 v-for="tt in validTypes"
@@ -882,29 +889,7 @@ const prefill = () => {
                   </div>
                   <div class="flex justify-between gap-4">
                     <dt class="text-muted">{{ t('wizard.publishSaleFrom') }}</dt>
-                    <dd class="flex items-center justify-end gap-2 font-medium text-highlighted text-right tabular-nums">
-                      {{ saleFromLabel }}
-                      <UButton
-                        :label="t('wizard.saleChange')"
-                        color="primary"
-                        variant="link"
-                        size="xs"
-                        class="p-0"
-                        @click="editingSale = !editingSale"
-                      />
-                    </dd>
-                  </div>
-                  <div v-if="editingSale" class="rounded-md bg-elevated/60 p-3 flex flex-wrap items-center gap-2">
-                    <UInputDate v-model="form.saleDate" locale="cs-CZ" class="w-40" />
-                    <UInputTime v-model="form.saleTime" locale="cs-CZ" class="w-24" />
-                    <UButton
-                      v-if="form.saleDate"
-                      :label="t('wizard.saleReset')"
-                      color="neutral"
-                      variant="ghost"
-                      size="xs"
-                      @click="form.saleDate = null; form.saleTime = null"
-                    />
+                    <dd class="font-medium text-highlighted text-right tabular-nums">{{ saleFromLabel }}</dd>
                   </div>
                 </dl>
               </div>
