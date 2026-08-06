@@ -17,6 +17,33 @@ useHead({ title: () => `${series.value?.name ?? t('series.title')} · Tickitify`
 const adminEvents = useAdminEvents()
 const events = computed(() => adminEvents.value.filter(e => e.series === slug.value))
 
+/* ——— events section scales to long seasons: status filter + collapsed tail ——— */
+const EV_PAGE = 5
+const evFilter = ref('all')
+const evCounts = computed(() => ({
+  upcoming: events.value.filter(e => e.status === 'published').length,
+  drafts: events.value.filter(e => e.status === 'draft').length,
+  past: events.value.filter(e => e.status === 'completed' || e.status === 'cancelled').length
+}))
+const evFilterItems = computed(() => [
+  { label: `${t('series.evFilterAll')} (${events.value.length})`, value: 'all' },
+  { label: `${t('series.evFilterUpcoming')} (${evCounts.value.upcoming})`, value: 'upcoming' },
+  { label: `${t('series.evFilterDrafts')} (${evCounts.value.drafts})`, value: 'drafts' },
+  { label: `${t('series.evFilterPast')} (${evCounts.value.past})`, value: 'past' }
+])
+const evFiltered = computed(() => {
+  switch (evFilter.value) {
+    case 'upcoming': return events.value.filter(e => e.status === 'published')
+    case 'drafts': return events.value.filter(e => e.status === 'draft')
+    case 'past': return events.value.filter(e => e.status === 'completed' || e.status === 'cancelled')
+    default: return events.value
+  }
+})
+const evExpanded = ref(false)
+const evShown = computed(() => (evExpanded.value ? evFiltered.value : evFiltered.value.slice(0, EV_PAGE)))
+const evHidden = computed(() => evFiltered.value.length - evShown.value.length)
+watch(evFilter, () => { evExpanded.value = false })
+
 const UProgress = resolveComponent('UProgress')
 
 const fmtKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`
@@ -25,7 +52,12 @@ const columns = computed<TableColumn<MembershipOffer>[]>(() => [
   {
     accessorKey: 'name',
     header: t('series.colName'),
-    cell: ({ row }) => h('span', { class: 'font-medium text-highlighted' }, row.original.name)
+    cell: ({ row }) => h('div', { class: 'min-w-0 max-w-72' }, [
+      h('p', { class: 'font-medium text-highlighted' }, row.original.name),
+      row.original.description
+        ? h('p', { class: 'text-xs text-muted mt-0.5 line-clamp-2' }, row.original.description)
+        : null
+    ])
   },
   {
     id: 'seats',
@@ -36,6 +68,13 @@ const columns = computed<TableColumn<MembershipOffer>[]>(() => [
     accessorKey: 'price',
     header: t('series.colPrice'),
     cell: ({ row }) => h('span', { class: 'tabular-nums' }, fmtKc(row.original.price))
+  },
+  {
+    id: 'saleWindow',
+    header: t('series.colSaleWindow'),
+    cell: ({ row }) => (row.original.saleStartLabel
+      ? h('span', { class: 'text-sm tabular-nums text-muted' }, `${row.original.saleStartLabel} – ${row.original.saleEndLabel}`)
+      : h('span', { class: 'text-dimmed' }, '—'))
   },
   {
     id: 'sold',
@@ -108,11 +147,32 @@ const notFoundActions = computed(() => [
 
           <!-- events in this series -->
           <section class="mt-8" aria-label="Series events">
-            <h2 class="font-semibold text-highlighted">{{ t('series.eventsTitle') }}</h2>
-            <p class="text-sm text-muted mt-0.5">{{ t('series.eventsDesc') }}</p>
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 class="font-semibold text-highlighted">{{ t('series.eventsTitle') }}</h2>
+                <p class="text-sm text-muted mt-0.5">{{ t('series.eventsDesc') }}</p>
+              </div>
+              <USelect
+                v-if="events.length > EV_PAGE || evFilter !== 'all'"
+                v-model="evFilter"
+                :items="evFilterItems"
+                size="sm"
+                class="w-44"
+              />
+            </div>
 
             <div v-if="events.length" class="mt-4">
-              <EventsTable :events="events" hide-series-chip />
+              <EventsTable :events="evShown" hide-series-chip />
+              <div v-if="evHidden > 0" class="flex justify-center mt-2">
+                <UButton
+                  :label="t('series.showAllEvents', { n: evFiltered.length })"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  trailing-icon="i-lucide-chevron-down"
+                  @click="evExpanded = true"
+                />
+              </div>
             </div>
             <UPageCard v-else variant="outline" :ui="{ container: 'py-8' }" class="mt-4">
               <UEmpty

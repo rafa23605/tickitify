@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CalendarDate, Time } from '@internationalized/date'
-import type { SeatingSector, SeatLock, SeatStyle } from '~/components/SeatMapEditor.vue'
+import type { SeatingSector, SeatStyle } from '~/components/SeatMapEditor.vue'
 
 definePageMeta({ layout: 'dashboard' })
 
@@ -15,24 +15,13 @@ const adminEvents = useAdminEvents()
 const draftSlug = computed(() => (route.query.draft ? String(route.query.draft) : null))
 const draftEvent = computed(() => (draftSlug.value ? adminEvents.value.find(e => e.slug === draftSlug.value) : null))
 
-/* ——— series context: an event created inside a series inherits its venue and
-   keeps membership-locked seats (abonementy) out of regular sale ——— */
+/* ——— series context: an event created inside a series inherits its venue.
+   Membership seats are intentionally NOT blocked here — the organizer prices
+   every seat so a no-show abonent's place can still sell as a single ticket ——— */
 const allSeries = useSeries()
 /** query param wins; a resumed series draft carries its own series even without the param */
 const seriesSlug = computed(() => (route.query.series ? String(route.query.series) : draftEvent.value?.series ?? null))
 const series = computed(() => (seriesSlug.value ? allSeries.value.find(s => s.slug === seriesSlug.value) ?? null : null))
-/** seat keys (`sectorId:row:seat`) locked by the series' season memberships */
-const lockedKeys = computed(() => (series.value ? membershipLockedKeys(series.value) : new Set<string>()))
-const seatLockOf = computed(() =>
-  series.value
-    ? (key: string): SeatLock => (lockedKeys.value.has(key) ? 'membership' : null)
-    : undefined
-)
-const onLockedClick = (kind: Exclude<SeatLock, null>) => {
-  if (kind === 'membership') {
-    toast.add({ title: t('series.membershipSeatToast'), description: t('series.membershipSeatToastDesc'), icon: 'i-lucide-lock', color: 'warning' })
-  }
-}
 
 /* ——— ops-seeded venue master data: halls across Czechia (organizers never create venues) ——— */
 interface StandingSector { id: string, name: string, max: number }
@@ -85,6 +74,8 @@ const form = reactive({
   endDate: null as any,
   endTime: null as any,
   venueId: '',
+  saleDate: null as any,
+  saleTime: null as any,
   sectorsSelected: [] as string[],
   types: [{ id: 't1', name: '', price: null }] as TicketType[],
   /** seatKey -> typeId */
@@ -210,17 +201,10 @@ const selCount = computed(() => Object.keys(selectedSeats).length)
 const sectorAssigned = (sectorId: string) =>
   Object.keys(form.seatAssignments).filter(k => k.startsWith(sectorId + ':')).length
 
-/** membership-locked seats in a sector — excluded from assignable totals */
-const sectorLocked = (sectorId: string) => {
-  let n = 0
-  for (const k of lockedKeys.value) if (k.startsWith(sectorId + ':')) n++
-  return n
-}
-
 const railStatus = (s: { id: string }) => {
   const seating = venue.value?.seating.find(x => x.id === s.id)
   if (seating) {
-    const left = seating.rows * seating.seats - sectorLocked(s.id) - sectorAssigned(s.id)
+    const left = seating.rows * seating.seats - sectorAssigned(s.id)
     return left === 0 ? t('wizard.railDone') : t('wizard.railLeft', { n: left.toLocaleString('cs-CZ') })
   }
   const cfg = form.standingConfig[s.id]
@@ -234,8 +218,6 @@ const toggleSeat = (key: string) => {
 
 const toggleRow = (sector: SeatingSector, rowIndex: number) => {
   const keys = Array.from({ length: sector.seats }, (_, s) => `${sector.id}:${rowIndex}:${s}`)
-    .filter(k => !lockedKeys.value.has(k))
-  if (!keys.length) return
   const allSelected = keys.every(k => selectedSeats[k])
   for (const k of keys) {
     if (allSelected) delete selectedSeats[k]
@@ -247,7 +229,7 @@ const selectUnassigned = (sector: SeatingSector) => {
   for (let r = 0; r < sector.rows; r++) {
     for (let s = 0; s < sector.seats; s++) {
       const key = `${sector.id}:${r}:${s}`
-      if (!form.seatAssignments[key] && !lockedKeys.value.has(key)) selectedSeats[key] = true
+      if (!form.seatAssignments[key]) selectedSeats[key] = true
     }
   }
 }
@@ -256,7 +238,7 @@ const selectAll = (sector: SeatingSector) => {
   for (let r = 0; r < sector.rows; r++) {
     for (let s = 0; s < sector.seats; s++) {
       const key = `${sector.id}:${r}:${s}`
-      if (!lockedKeys.value.has(key)) selectedSeats[key] = true
+      selectedSeats[key] = true
     }
   }
 }
@@ -274,7 +256,7 @@ const addRange = () => {
   for (let r = a; r <= b; r++) {
     for (let s = 0; s < sector.seats; s++) {
       const key = `${sector.id}:${r}:${s}`
-      if (!lockedKeys.value.has(key)) selectedSeats[key] = true
+      selectedSeats[key] = true
     }
   }
 }
@@ -282,7 +264,7 @@ const addRange = () => {
 const applyAssignment = () => {
   if (!assignTypeId.value) return
   for (const key of Object.keys(selectedSeats)) {
-    if (!lockedKeys.value.has(key)) form.seatAssignments[key] = assignTypeId.value
+    form.seatAssignments[key] = assignTypeId.value
   }
   clearSelection()
 }
@@ -347,6 +329,11 @@ const scheduleLabel = computed(() => {
   let s = `${d.day}. ${d.month}. ${d.year} · ${fmtTime(form.startTime) || '—'}`
   if (form.endTime) s += `–${fmtTime(form.endTime)}`
   return s
+})
+const saleFromLabel = computed(() => {
+  const d = form.saleDate
+  if (!d) return t('wizard.publishSaleImmediate')
+  return `${d.day}. ${d.month}. ${d.year}${form.saleTime ? ` · ${fmtTime(form.saleTime)}` : ''}`
 })
 const minPrice = computed(() => {
   const prices = validTypes.value.map(t => t.price ?? 0).filter(p => p > 0)
@@ -458,8 +445,6 @@ const prefill = () => {
     paint(b!.id, b!.rows, b!.seats, r => (r < 5 ? 't2' : 't3'))
     paint(south!.id, south!.rows, south!.seats, r => (r < 3 ? 't3' : 't4'))
     paint(balc!.id, balc!.rows, balc!.seats, r => (r < 4 ? 't3' : 't4'))
-    // series mode: membership-locked seats can never receive a ticket type
-    for (const key of lockedKeys.value) delete assignments[key]
     form.seatAssignments = assignments
     form.standingConfig = { 'kr-floor': { typeId: 't2', capacity: 600 } }
     activeSectorId.value = 'kr-a'
@@ -529,6 +514,13 @@ const prefill = () => {
                     </div>
                   </UFormField>
                 </div>
+
+                <UFormField :label="t('wizard.saleStartLabel')" :help="t('wizard.saleStartHelp')">
+                  <div class="flex gap-2 sm:max-w-72">
+                    <UInputDate v-model="form.saleDate" locale="cs-CZ" class="flex-1" />
+                    <UInputTime v-model="form.saleTime" locale="cs-CZ" class="w-24" />
+                  </div>
+                </UFormField>
               </div>
             </UPageCard>
 
@@ -722,7 +714,7 @@ const prefill = () => {
                   <p class="font-semibold text-highlighted">{{ activeSeating.name }}</p>
                   <p class="text-xs text-muted mt-0.5 tabular-nums">
                     {{ sectorAssigned(activeSeating.id).toLocaleString('cs-CZ') }} {{ t('wizard.assignedSuffix') }} ·
-                    {{ (activeSeating.rows * activeSeating.seats - sectorLocked(activeSeating.id) - sectorAssigned(activeSeating.id)).toLocaleString('cs-CZ') }} {{ t('wizard.unassignedSuffix') }}
+                    {{ (activeSeating.rows * activeSeating.seats - sectorAssigned(activeSeating.id)).toLocaleString('cs-CZ') }} {{ t('wizard.unassignedSuffix') }}
                   </p>
                 </div>
                 <div class="flex items-center gap-2">
@@ -736,10 +728,8 @@ const prefill = () => {
                 :assignments="form.seatAssignments"
                 :styles="typeStyles"
                 :selected="selectedSeats"
-                :is-locked="seatLockOf"
                 @toggle-seat="toggleSeat"
                 @toggle-row="r => toggleRow(activeSeating!, r)"
-                @locked-click="onLockedClick"
               />
 
               <USeparator class="my-4" />
@@ -755,9 +745,6 @@ const prefill = () => {
                     :class="[typeStyles[tt.id]?.bg, typeStyles[tt.id]?.text]"
                   >{{ typeStyles[tt.id]?.letter }}</span>
                   {{ tt.name }}
-                </span>
-                <span v-if="series" class="flex items-center gap-1.5">
-                  <span class="size-4 rounded bg-primary/10 text-primary flex items-center justify-center text-[9px] font-semibold">A</span> {{ t('series.legendMembership') }}
                 </span>
                 <span class="flex items-center gap-1.5">
                   <span class="size-4 rounded bg-elevated ring-2 ring-primary ring-offset-1 ring-offset-(--ui-bg)" /> {{ t('wizard.legendSelected') }}
@@ -896,6 +883,10 @@ const prefill = () => {
                   <div class="flex justify-between gap-4">
                     <dt class="text-muted">{{ t('wizard.sumSchedule') }}</dt>
                     <dd class="font-medium text-highlighted text-right tabular-nums">{{ scheduleLabel }}</dd>
+                  </div>
+                  <div class="flex justify-between gap-4">
+                    <dt class="text-muted">{{ t('wizard.publishSaleFrom') }}</dt>
+                    <dd class="font-medium text-highlighted text-right tabular-nums">{{ saleFromLabel }}</dd>
                   </div>
                 </dl>
               </div>

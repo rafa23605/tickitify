@@ -16,10 +16,8 @@ export default {
 
       // series page
       membershipKicker: 'Season membership',
-      includedTitle: 'Events in the series',
-      includedDesc: 'Your seat is valid for every event below, including those added later.',
-      onSaleBadge: 'On sale',
-      plannedBadge: 'Planned',
+      promiseLine: 'One seat for the whole series — valid for every event, including those added later.',
+      saleEnds: 'Sale ends {date}',
       offersTitle: 'Choose your seat',
       offersHint: 'Tap a seat to select it. Grey = taken.',
       perSeason: '/ season',
@@ -46,10 +44,8 @@ export default {
 
       // series page
       membershipKicker: 'Sezónní abonement',
-      includedTitle: 'Události v sérii',
-      includedDesc: 'Vaše místo platí pro všechny události níže, včetně později přidaných.',
-      onSaleBadge: 'V prodeji',
-      plannedBadge: 'Připravujeme',
+      promiseLine: 'Jedno místo na celou sérii — platí pro všechny události, i později přidané.',
+      saleEnds: 'Prodej do {date}',
       offersTitle: 'Vyberte si místo',
       offersHint: 'Klepnutím vyberte místo. Šedá = obsazeno.',
       perSeason: '/ sezóna',

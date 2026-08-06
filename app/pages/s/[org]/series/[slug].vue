@@ -18,19 +18,6 @@ const naActions = computed(() => [
   { label: t('storeSeries.backToOrganizer'), to: organizerLink.value, color: 'primary' as const }
 ])
 
-/* ——— included events (data layer, buyer-facing Czech dates) ——— */
-interface SeriesEventRow { weekday: string, day: string, month: string, time: string, title: string, onSale: boolean }
-const SERIES_EVENT_ROWS: Record<string, SeriesEventRow> = {
-  'vnl-cze-pol': { weekday: 'So', day: '20', month: 'čvn', time: '19:00', title: 'Česko — Polsko', onSale: true },
-  'vnl-cze-fra': { weekday: 'So', day: '4', month: 'čvc', time: '19:00', title: 'Česko — Francie', onSale: false },
-  'vnl-cze-ger': { weekday: 'So', day: '11', month: 'čvc', time: '17:00', title: 'Česko — Německo', onSale: false }
-}
-const includedEvents = computed(() =>
-  (series.value?.eventSlugs ?? [])
-    .map(s => SERIES_EVENT_ROWS[s])
-    .filter((e): e is SeriesEventRow => !!e)
-)
-
 /* ——— seat picking ——— */
 interface PickedSeat { offerId: string, row: number, seat: number, price: number, label: string }
 const picked = ref<PickedSeat[]>([])
@@ -146,43 +133,7 @@ const pay = () => {
         <p class="text-[15px] lg:text-xl text-toned mt-1.5 lg:mt-3">{{ series.tagline }}</p>
         <div class="flex flex-wrap items-center gap-x-6 gap-y-2 mt-4 text-sm text-muted">
           <span class="flex items-center gap-2"><UIcon name="i-lucide-map-pin" class="size-4 text-dimmed" />{{ series.venue }} · {{ series.city }}</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- included events -->
-    <section class="mx-auto max-w-6xl px-4 pt-6 lg:pt-10">
-      <div class="lg:max-w-4xl">
-        <h2 class="text-base lg:text-lg font-semibold text-highlighted">{{ t('storeSeries.includedTitle') }}</h2>
-        <p class="text-sm text-muted mt-1">{{ t('storeSeries.includedDesc') }}</p>
-        <div class="ring ring-default rounded-xl divide-y divide-default mt-4">
-          <div v-for="ev in includedEvents" :key="ev.title" class="flex items-center gap-3 p-3.5">
-            <div class="w-12 shrink-0 text-center">
-              <p class="text-[11px] uppercase text-muted leading-none">{{ ev.weekday }}</p>
-              <p class="text-lg font-bold text-highlighted leading-tight tabular-nums">{{ ev.day }}</p>
-              <p class="text-[11px] text-muted leading-none">{{ ev.month }}</p>
-            </div>
-            <div class="flex-1 min-w-0">
-              <p class="font-medium text-highlighted truncate">{{ ev.title }}</p>
-              <p class="text-xs text-muted mt-0.5">{{ ev.time }}</p>
-            </div>
-            <UBadge
-              v-if="ev.onSale"
-              :label="t('storeSeries.onSaleBadge')"
-              color="success"
-              variant="subtle"
-              size="sm"
-              class="shrink-0"
-            />
-            <UBadge
-              v-else
-              :label="t('storeSeries.plannedBadge')"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              class="shrink-0"
-            />
-          </div>
+          <span class="flex items-center gap-2"><UIcon name="i-lucide-badge-check" class="size-4 text-dimmed" />{{ t('storeSeries.promiseLine') }}</span>
         </div>
       </div>
     </section>
@@ -202,13 +153,19 @@ const pay = () => {
             <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
               <div class="min-w-0">
                 <p class="font-semibold text-highlighted">{{ offer.name }}</p>
-                <UBadge
-                  :label="t('storeSeries.seatsLeft', { n: offer.total - offer.sold })"
-                  color="neutral"
-                  variant="subtle"
-                  size="sm"
-                  class="mt-1.5"
-                />
+                <p v-if="offer.description" class="text-sm text-muted mt-1">{{ offer.description }}</p>
+                <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                  <UBadge
+                    :label="t('storeSeries.seatsLeft', { n: offer.total - offer.sold })"
+                    color="neutral"
+                    variant="subtle"
+                    size="sm"
+                  />
+                  <span v-if="offer.saleEndLabel" class="flex items-center gap-1 text-xs text-muted">
+                    <UIcon name="i-lucide-clock" class="size-3.5 text-dimmed" />
+                    {{ t('storeSeries.saleEnds', { date: offer.saleEndLabel }) }}
+                  </span>
+                </div>
               </div>
               <div class="text-right shrink-0">
                 <p class="text-base font-bold text-highlighted tabular-nums">{{ fmtCzk(offer.price) }}</p>

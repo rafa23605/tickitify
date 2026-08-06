@@ -61,7 +61,11 @@ const onLockedClick = () => {
 
 /* ——— membership config ——— */
 const name = ref('')
+const description = ref('')
 const price = ref<number | null>(4900)
+const saleStart = ref<any>(null)
+const saleEnd = ref<any>(null)
+const fmtDate = (d: any) => (d ? `${d.day}. ${d.month}. ${d.year}` : undefined)
 
 const selCount = computed(() => Object.keys(selectedSeats).length)
 const canCreate = computed(() => selCount.value > 0 && name.value.trim().length > 0 && (price.value ?? 0) > 0)
@@ -89,7 +93,10 @@ const create = () => {
     seatKeys: Object.keys(selectedSeats),
     price: price.value ?? 0,
     total: selCount.value,
-    sold: 0
+    sold: 0,
+    description: description.value.trim() || undefined,
+    saleStartLabel: fmtDate(saleStart.value),
+    saleEndLabel: fmtDate(saleEnd.value)
   })
 
   toast.add({
@@ -212,6 +219,15 @@ const notFoundActions = computed(() => [
                   />
                 </UFormField>
 
+                <UFormField :label="t('series.memDescLabel')" :help="t('series.memDescHelp')">
+                  <UTextarea
+                    v-model="description"
+                    :rows="3"
+                    :placeholder="t('series.memDescPlaceholder')"
+                    class="w-full"
+                  />
+                </UFormField>
+
                 <UFormField :label="t('series.priceLabel')" :help="t('series.priceHelp')">
                   <UInputNumber
                     v-model="price"
@@ -221,6 +237,21 @@ const notFoundActions = computed(() => [
                     class="w-full"
                   />
                 </UFormField>
+
+                <USeparator />
+
+                <div>
+                  <p class="text-sm font-medium text-highlighted">{{ t('series.saleWindowTitle') }}</p>
+                  <p class="text-xs text-muted mt-0.5">{{ t('series.saleWindowHelp') }}</p>
+                  <div class="grid grid-cols-2 gap-3 mt-3">
+                    <UFormField :label="t('series.saleStartLabel')">
+                      <UInputDate v-model="saleStart" locale="cs-CZ" class="w-full" />
+                    </UFormField>
+                    <UFormField :label="t('series.saleEndLabel')">
+                      <UInputDate v-model="saleEnd" locale="cs-CZ" class="w-full" />
+                    </UFormField>
+                  </div>
+                </div>
 
                 <USeparator />
 

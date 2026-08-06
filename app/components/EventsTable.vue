@@ -9,7 +9,7 @@ import type { AdminEvent } from '~/composables/useAdminEvents'
  */
 const props = defineProps<{
   events: AdminEvent[]
-  /** hide the series chip (e.g. inside a series detail where it repeats the page title) */
+  /** hide the series column (e.g. inside a series detail where it repeats the page title) */
   hideSeriesChip?: boolean
 }>()
 
@@ -45,19 +45,23 @@ const columns = computed<TableColumn<AdminEvent>[]>(() => [
   {
     accessorKey: 'title',
     header: t('events.colEvent'),
-    cell: ({ row }) => {
-      const series = props.hideSeriesChip ? undefined : seriesName(row.original.series)
-      return h('div', { class: 'min-w-0' }, [
-        h('div', { class: 'flex items-center gap-2 flex-wrap' }, [
-          h('span', { class: 'font-medium text-highlighted' }, row.original.title),
-          series
-            ? h(UBadge, { label: series, color: 'neutral', variant: 'outline', size: 'sm', icon: 'i-lucide-layers' })
-            : null
-        ]),
-        h('p', { class: 'text-sm text-muted mt-0.5 truncate' }, `${row.original.venue} · ${row.original.city} · ${row.original.weekday} ${row.original.time}`)
-      ])
-    }
+    cell: ({ row }) => h('div', { class: 'min-w-0' }, [
+      h('span', { class: 'font-medium text-highlighted' }, row.original.title),
+      h('p', { class: 'text-sm text-muted mt-0.5 truncate' }, `${row.original.venue} · ${row.original.city} · ${row.original.weekday} ${row.original.time}`)
+    ])
   },
+  ...(props.hideSeriesChip
+    ? []
+    : [{
+        id: 'series',
+        header: t('events.colSeries'),
+        cell: ({ row }: any) => {
+          const series = seriesName(row.original.series)
+          return series
+            ? h(UBadge, { label: series, color: 'neutral', variant: 'outline', size: 'sm', icon: 'i-lucide-layers' })
+            : h('span', { class: 'text-dimmed' }, '—')
+        }
+      } satisfies TableColumn<AdminEvent>]),
   {
     id: 'status',
     header: t('events.colStatus'),

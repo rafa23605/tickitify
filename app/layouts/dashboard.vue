@@ -4,7 +4,6 @@ import logoUrl from '~/assets/logo.svg'
 const t = useT()
 const lang = useLang()
 const toast = useToast()
-const route = useRoute()
 
 const open = ref(false)
 
@@ -12,16 +11,7 @@ const open = ref(false)
 const mainLinks = computed(() => [
   { label: t('nav.dashboard'), icon: 'i-lucide-house', to: '/', exact: true },
   { label: t('nav.events'), icon: 'i-lucide-ticket', to: '/events' },
-  { label: t('nav.series'), icon: 'i-lucide-layers', to: '/series' },
-  {
-    label: t('nav.settings'),
-    icon: 'i-lucide-settings-2',
-    defaultOpen: route.path.startsWith('/settings'),
-    children: [
-      { label: t('nav.payouts'), to: '/settings?tab=payouts', exactQuery: 'partial' as const },
-      { label: t('nav.accountSettings'), to: '/settings?tab=account', exactQuery: 'partial' as const }
-    ]
-  }
+  { label: t('nav.series'), icon: 'i-lucide-layers', to: '/series' }
 ])
 
 const secondaryLinks = computed(() => [
@@ -83,13 +73,16 @@ const userItems = computed(() => [
     { label: t('nav.payouts'), icon: 'i-lucide-landmark', to: '/settings?tab=payouts' }
   ],
   [
-    { label: 'Čeština', icon: 'i-lucide-check', type: 'checkbox' as const, checked: lang.value === 'cs', onUpdateChecked: () => setLang('cs') },
-    { label: 'English', icon: 'i-lucide-check', type: 'checkbox' as const, checked: lang.value === 'en', onUpdateChecked: () => setLang('en') }
-  ],
-  [
     { label: t('nav.signOut'), icon: 'i-lucide-log-out', color: 'error' as const, onSelect: () => navigateTo('/login') }
   ]
 ])
+
+/* ——— visible language switcher (sidebar footer) ——— */
+const langItems = computed(() => [
+  { label: 'Čeština', icon: 'i-lucide-check', type: 'checkbox' as const, checked: lang.value === 'cs', onUpdateChecked: () => setLang('cs') },
+  { label: 'English', icon: 'i-lucide-check', type: 'checkbox' as const, checked: lang.value === 'en', onUpdateChecked: () => setLang('en') }
+])
+const langLabel = computed(() => (lang.value === 'cs' ? 'Čeština' : 'English'))
 </script>
 
 <template>
@@ -131,7 +124,23 @@ const userItems = computed(() => [
       </template>
 
       <template #footer="{ collapsed }">
-        <UDropdownMenu :items="userItems" :content="{ align: 'center', collisionPadding: 12 }" :ui="{ content: collapsed ? 'w-48' : 'w-(--reka-dropdown-menu-trigger-width)' }">
+        <div class="flex flex-col gap-0.5 w-full">
+          <UDropdownMenu :items="[langItems]" :content="{ align: 'center', collisionPadding: 12 }" :ui="{ content: 'w-48' }">
+            <UButton
+              v-bind="collapsed
+                ? { icon: 'i-lucide-languages' }
+                : { icon: 'i-lucide-languages', label: langLabel, trailingIcon: 'i-lucide-chevron-down' }"
+              color="neutral"
+              variant="ghost"
+              block
+              :square="collapsed"
+              class="data-[state=open]:bg-elevated justify-start"
+              :ui="{ trailingIcon: 'text-dimmed ms-auto' }"
+              :aria-label="t('nav.changeLanguage')"
+            />
+          </UDropdownMenu>
+
+          <UDropdownMenu :items="userItems" :content="{ align: 'center', collisionPadding: 12 }" :ui="{ content: collapsed ? 'w-48' : 'w-(--reka-dropdown-menu-trigger-width)' }">
           <UButton
             v-bind="collapsed
               ? { avatar: { text: 'VF' } }
@@ -144,7 +153,8 @@ const userItems = computed(() => [
             :ui="{ trailingIcon: 'text-dimmed' }"
             :aria-label="t('nav.accountMenu')"
           />
-        </UDropdownMenu>
+          </UDropdownMenu>
+        </div>
       </template>
     </UDashboardSidebar>
 
