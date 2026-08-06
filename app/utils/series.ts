@@ -52,7 +52,7 @@ export const EVENT_SERIES: EventSeries[] = [
     venue: 'Královka Arena',
     city: 'Praha',
     tagline: 'Všechny domácí kvalifikační zápasy národního týmu na jedné hale.',
-    eventSlugs: ['vnl-cze-pol', 'vnl-cze-fra', 'vnl-cze-ger'],
+    eventSlugs: ['vnl-cze-ned', 'vnl-cze-pol', 'vnl-cze-fra', 'vnl-cze-ger'],
     memberships: [
       { id: 'm-side-a', name: 'SuperVIP · Court Side A · řady A–B', sectorId: 'kr-a', sectorName: 'Court Side A', rows: [0, 1], seatsPerRow: 14, price: 4900, total: 28, sold: 19, description: 'Místo přímo u kurtu na celou sezónu. V ceně klubová šála, přednostní vstup a program ke každému zápasu.', saleStartLabel: '1. 5. 2026', saleEndLabel: '20. 6. 2026' },
       { id: 'm-balc', name: 'Balcony · řada A', sectorId: 'kr-balc', sectorName: 'Balcony', rows: [0], seatsPerRow: 12, price: 2900, total: 12, sold: 5, description: 'Pohodlný výhled z balkónu za klubovou cenu.', saleStartLabel: '1. 5. 2026', saleEndLabel: '20. 6. 2026' }

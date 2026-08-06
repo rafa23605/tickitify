@@ -17,32 +17,22 @@ useHead({ title: () => `${series.value?.name ?? t('series.title')} · Tickitify`
 const adminEvents = useAdminEvents()
 const events = computed(() => adminEvents.value.filter(e => e.series === slug.value))
 
-/* ——— events section scales to long seasons: status filter + collapsed tail ——— */
+/* ——— events grouped by lifecycle — long seasons stay scannable:
+   upcoming matches, draft templates and past matches each get their own
+   block with a count; long groups collapse after a few rows ——— */
 const EV_PAGE = 5
-const evFilter = ref('all')
-const evCounts = computed(() => ({
-  upcoming: events.value.filter(e => e.status === 'published').length,
-  drafts: events.value.filter(e => e.status === 'draft').length,
-  past: events.value.filter(e => e.status === 'completed' || e.status === 'cancelled').length
-}))
-const evFilterItems = computed(() => [
-  { label: `${t('series.evFilterAll')} (${events.value.length})`, value: 'all' },
-  { label: `${t('series.evFilterUpcoming')} (${evCounts.value.upcoming})`, value: 'upcoming' },
-  { label: `${t('series.evFilterDrafts')} (${evCounts.value.drafts})`, value: 'drafts' },
-  { label: `${t('series.evFilterPast')} (${evCounts.value.past})`, value: 'past' }
-])
-const evFiltered = computed(() => {
-  switch (evFilter.value) {
-    case 'upcoming': return events.value.filter(e => e.status === 'published')
-    case 'drafts': return events.value.filter(e => e.status === 'draft')
-    case 'past': return events.value.filter(e => e.status === 'completed' || e.status === 'cancelled')
-    default: return events.value
-  }
-})
-const evExpanded = ref(false)
-const evShown = computed(() => (evExpanded.value ? evFiltered.value : evFiltered.value.slice(0, EV_PAGE)))
-const evHidden = computed(() => evFiltered.value.length - evShown.value.length)
-watch(evFilter, () => { evExpanded.value = false })
+const evExpanded = reactive<Record<string, boolean>>({})
+const eventGroups = computed(() => [
+  { key: 'upcoming', label: t('series.evFilterUpcoming'), items: events.value.filter(e => e.status === 'published') },
+  { key: 'drafts', label: t('series.evFilterDrafts'), items: events.value.filter(e => e.status === 'draft') },
+  { key: 'past', label: t('series.evFilterPast'), items: events.value.filter(e => e.status === 'completed' || e.status === 'cancelled') }
+]
+  .filter(g => g.items.length > 0)
+  .map(g => ({
+    ...g,
+    shown: evExpanded[g.key] ? g.items : g.items.slice(0, EV_PAGE),
+    hidden: evExpanded[g.key] ? 0 : Math.max(0, g.items.length - EV_PAGE)
+  })))
 
 const UProgress = resolveComponent('UProgress')
 
@@ -147,31 +137,28 @@ const notFoundActions = computed(() => [
 
           <!-- events in this series -->
           <section class="mt-8" aria-label="Series events">
-            <div class="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 class="font-semibold text-highlighted">{{ t('series.eventsTitle') }}</h2>
-                <p class="text-sm text-muted mt-0.5">{{ t('series.eventsDesc') }}</p>
-              </div>
-              <USelect
-                v-if="events.length > EV_PAGE || evFilter !== 'all'"
-                v-model="evFilter"
-                :items="evFilterItems"
-                size="sm"
-                class="w-44"
-              />
+            <div>
+              <h2 class="font-semibold text-highlighted">{{ t('series.eventsTitle') }}</h2>
+              <p class="text-sm text-muted mt-0.5">{{ t('series.eventsDesc') }}</p>
             </div>
 
-            <div v-if="events.length" class="mt-4">
-              <EventsTable :events="evShown" hide-series-chip />
-              <div v-if="evHidden > 0" class="flex justify-center mt-2">
-                <UButton
-                  :label="t('series.showAllEvents', { n: evFiltered.length })"
-                  color="neutral"
-                  variant="ghost"
-                  size="sm"
-                  trailing-icon="i-lucide-chevron-down"
-                  @click="evExpanded = true"
-                />
+            <div v-if="events.length" class="flex flex-col gap-7 mt-5">
+              <div v-for="g in eventGroups" :key="g.key">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ g.label }}</h3>
+                  <UBadge :label="String(g.items.length)" color="neutral" variant="subtle" size="sm" />
+                </div>
+                <EventsTable :events="g.shown" hide-series-chip class="mt-1" />
+                <div v-if="g.hidden > 0" class="flex justify-center mt-1">
+                  <UButton
+                    :label="t('series.showAllEvents', { n: g.items.length })"
+                    color="neutral"
+                    variant="ghost"
+                    size="sm"
+                    trailing-icon="i-lucide-chevron-down"
+                    @click="evExpanded[g.key] = true"
+                  />
+                </div>
               </div>
             </div>
             <UPageCard v-else variant="outline" :ui="{ container: 'py-8' }" class="mt-4">

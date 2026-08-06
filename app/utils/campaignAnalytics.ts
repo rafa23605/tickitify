@@ -147,6 +147,7 @@ export const EVENTS_META: Record<string, { title: string, venue: string, when: s
   'cup-final-four': { title: 'Czech Cup — Final Four', venue: 'Ostravar Aréna · Ostrava', when: 'Sat 27 Jun · 17:30', status: 'published', sold: 4800 },
   'u20-championship': { title: 'U20 Youth Championship', venue: 'Hala Vodova · Brno', when: 'Sun 12 Jul · 14:00', status: 'draft' },
   'beach-open-smichov': { title: 'Beach Volleyball Open', venue: 'Smíchovská pláž · Praha', when: 'Sat 1 Aug · 10:00', status: 'draft' },
+  'vnl-cze-ned': { title: 'CZE × NED — VNL Qualifier', venue: 'Královka Arena · Praha', when: 'Mon 8 Jun · 19:00', status: 'completed', sold: 2850 },
   'cze-svk-friendly': { title: 'CZE × SVK — Friendly', venue: 'Královka Arena · Praha', when: 'Fri 15 May · 18:00', status: 'completed', sold: 2911 },
   'legends-night': { title: 'Legends Night — Exhibition', venue: 'Tipsport Arena · Praha', when: 'Fri 5 Jun · 20:00', status: 'cancelled' }
 }

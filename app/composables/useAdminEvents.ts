@@ -25,6 +25,7 @@ export const useAdminEvents = () =>
     { slug: 'vnl-cze-ger', title: 'CZE × GER — VNL Qualifier', venue: 'Královka Arena', city: 'Praha', day: '11', month: 'Jul', weekday: 'Sat', time: '17:00', status: 'draft', note: { k: 'updatedDaysAgo', n: 1 }, series: 'vnl-2026' },
     { slug: 'u20-championship', title: 'U20 Youth Championship', venue: 'Hala Vodova', city: 'Brno', day: '12', month: 'Jul', weekday: 'Sun', time: '14:00', status: 'draft', note: { k: 'updatedDaysAgo', n: 2 } },
     { slug: 'beach-open-smichov', title: 'Beach Volleyball Open', venue: 'Smíchovská pláž', city: 'Praha', day: '01', month: 'Aug', weekday: 'Sat', time: '10:00', status: 'draft', note: { k: 'updatedDaysAgo', n: 5 } },
+    { slug: 'vnl-cze-ned', title: 'CZE × NED — VNL Qualifier', venue: 'Královka Arena', city: 'Praha', day: '08', month: 'Jun', weekday: 'Mon', time: '19:00', status: 'completed', sold: 2850, capacity: 3200, revenue: '861 200 Kč', series: 'vnl-2026' },
     { slug: 'cze-svk-friendly', title: 'CZE × SVK — Friendly', venue: 'Královka Arena', city: 'Praha', day: '15', month: 'May', weekday: 'Fri', time: '18:00', status: 'completed', sold: 2911, capacity: 3000, revenue: '873 300 Kč' },
     { slug: 'legends-night', title: 'Legends Night — Exhibition', venue: 'Tipsport Arena', city: 'Praha', day: '05', month: 'Jun', weekday: 'Fri', time: '20:00', status: 'cancelled', note: { k: 'ticketsRefunded', n: 118 } }
   ])
