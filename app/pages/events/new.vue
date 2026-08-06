@@ -66,6 +66,8 @@ interface TicketType { id: string, name: string, price: number | null }
 const step = ref(0)
 const maxVisited = ref(0)
 
+const scheduleSale = ref(false)
+
 const form = reactive({
   title: '',
   description: '',
@@ -82,6 +84,10 @@ const form = reactive({
   seatAssignments: {} as Record<string, string>,
   /** standingSectorId -> config */
   standingConfig: {} as Record<string, { typeId: string, capacity: number | null }>
+})
+
+watch(scheduleSale, (on) => {
+  if (!on) { form.saleDate = null; form.saleTime = null }
 })
 
 const venue = computed(() => venues.find(v => v.id === form.venueId))
@@ -515,12 +521,19 @@ const prefill = () => {
                   </UFormField>
                 </div>
 
-                <UFormField :label="t('wizard.saleStartLabel')" :help="t('wizard.saleStartHelp')">
-                  <div class="flex gap-2 sm:max-w-72">
-                    <UInputDate v-model="form.saleDate" locale="cs-CZ" class="flex-1" />
+                <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+                  <div class="flex items-center gap-3">
+                    <USwitch v-model="scheduleSale" :aria-label="t('wizard.saleToggleLabel')" />
+                    <div>
+                      <p class="text-sm font-medium text-default">{{ t('wizard.saleToggleLabel') }}</p>
+                      <p class="text-xs text-muted mt-0.5">{{ scheduleSale ? t('wizard.saleScheduledNote') : t('wizard.saleImmediateNote') }}</p>
+                    </div>
+                  </div>
+                  <div v-if="scheduleSale" class="flex gap-2">
+                    <UInputDate v-model="form.saleDate" locale="cs-CZ" class="w-40" />
                     <UInputTime v-model="form.saleTime" locale="cs-CZ" class="w-24" />
                   </div>
-                </UFormField>
+                </div>
               </div>
             </UPageCard>
 

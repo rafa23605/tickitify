@@ -96,6 +96,9 @@ export default {
       evFilterPast: 'Past',
       evFilterAll: 'All',
       showAllEvents: 'Show all ({n})',
+      evNextTitle: 'Next event',
+      evNoUpcoming: 'No upcoming event — create one or resume a draft.',
+      evAllInList: 'All series events ({n})',
       notFoundTitle: 'Series not found',
       notFoundDesc: 'This series does not exist or was removed.',
       backToList: 'Back to series'
@@ -193,6 +196,9 @@ export default {
       evFilterPast: 'Proběhlé',
       evFilterAll: 'Vše',
       showAllEvents: 'Zobrazit všechny ({n})',
+      evNextTitle: 'Nejbližší událost',
+      evNoUpcoming: 'Žádná nadcházející událost — vytvořte novou nebo dokončete koncept.',
+      evAllInList: 'Všechny události série ({n})',
       notFoundTitle: 'Série nenalezena',
       notFoundDesc: 'Tato série neexistuje nebo byla odstraněna.',
       backToList: 'Zpět na série'

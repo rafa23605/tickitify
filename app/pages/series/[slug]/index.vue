@@ -17,22 +17,14 @@ useHead({ title: () => `${series.value?.name ?? t('series.title')} · Tickitify`
 const adminEvents = useAdminEvents()
 const events = computed(() => adminEvents.value.filter(e => e.series === slug.value))
 
-/* ——— events grouped by lifecycle — long seasons stay scannable:
-   upcoming matches, draft templates and past matches each get their own
-   block with a count; long groups collapse after a few rows ——— */
-const EV_PAGE = 5
-const evExpanded = reactive<Record<string, boolean>>({})
-const eventGroups = computed(() => [
-  { key: 'upcoming', label: t('series.evFilterUpcoming'), items: events.value.filter(e => e.status === 'published') },
-  { key: 'drafts', label: t('series.evFilterDrafts'), items: events.value.filter(e => e.status === 'draft') },
-  { key: 'past', label: t('series.evFilterPast'), items: events.value.filter(e => e.status === 'completed' || e.status === 'cancelled') }
-]
-  .filter(g => g.items.length > 0)
-  .map(g => ({
-    ...g,
-    shown: evExpanded[g.key] ? g.items : g.items.slice(0, EV_PAGE),
-    hidden: evExpanded[g.key] ? 0 : Math.max(0, g.items.length - EV_PAGE)
-  })))
+/* ——— no long lists on the series page: one next event + lifecycle counts,
+   the full season lives in /events pre-filtered by this series ——— */
+const evCounts = computed(() => [
+  { key: 'upcoming', label: t('series.evFilterUpcoming'), n: events.value.filter(e => e.status === 'published').length },
+  { key: 'drafts', label: t('series.evFilterDrafts'), n: events.value.filter(e => e.status === 'draft').length },
+  { key: 'past', label: t('series.evFilterPast'), n: events.value.filter(e => e.status === 'completed' || e.status === 'cancelled').length }
+].filter(c => c.n > 0))
+const nextEvent = computed(() => events.value.find(e => e.status === 'published'))
 
 const UProgress = resolveComponent('UProgress')
 
@@ -142,23 +134,32 @@ const notFoundActions = computed(() => [
               <p class="text-sm text-muted mt-0.5">{{ t('series.eventsDesc') }}</p>
             </div>
 
-            <div v-if="events.length" class="flex flex-col gap-7 mt-5">
-              <div v-for="g in eventGroups" :key="g.key">
-                <div class="flex items-center gap-2">
-                  <h3 class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ g.label }}</h3>
-                  <UBadge :label="String(g.items.length)" color="neutral" variant="subtle" size="sm" />
-                </div>
-                <EventsTable :events="g.shown" hide-series-chip class="mt-1" />
-                <div v-if="g.hidden > 0" class="flex justify-center mt-1">
-                  <UButton
-                    :label="t('series.showAllEvents', { n: g.items.length })"
-                    color="neutral"
-                    variant="ghost"
-                    size="sm"
-                    trailing-icon="i-lucide-chevron-down"
-                    @click="evExpanded[g.key] = true"
-                  />
-                </div>
+            <div v-if="events.length" class="mt-4">
+              <!-- lifecycle counts + jump to the filtered global list -->
+              <div class="flex flex-wrap items-center gap-2">
+                <UBadge
+                  v-for="c in evCounts"
+                  :key="c.key"
+                  :label="`${c.label} · ${c.n}`"
+                  color="neutral"
+                  variant="subtle"
+                />
+                <UButton
+                  :label="t('series.evAllInList', { n: events.length })"
+                  color="neutral"
+                  variant="ghost"
+                  size="sm"
+                  trailing-icon="i-lucide-arrow-right"
+                  :to="`/events?series=${slug}`"
+                  class="ms-auto"
+                />
+              </div>
+
+              <!-- only the next event gets a row — no long lists here -->
+              <div class="mt-5">
+                <h3 class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('series.evNextTitle') }}</h3>
+                <EventsTable v-if="nextEvent" :events="[nextEvent]" hide-series-chip class="mt-1" />
+                <p v-else class="text-sm text-muted mt-2">{{ t('series.evNoUpcoming') }}</p>
               </div>
             </div>
             <UPageCard v-else variant="outline" :ui="{ container: 'py-8' }" class="mt-4">

@@ -9,9 +9,17 @@ const demoState = ref<'season' | 'empty'>('season')
 
 const events = useAdminEvents()
 
-/* ——— filters: status select + search (customers-table pattern from the reference) ——— */
+/* ——— filters: status + series + search (customers-table pattern from the reference) ——— */
+const route = useRoute()
 const status = ref('all')
 const search = ref('')
+const seriesFilter = ref(route.query.series ? String(route.query.series) : 'all')
+const seriesList = useSeries()
+const seriesFilterItems = computed(() => [
+  { label: t('events.filterSeriesAll'), value: 'all' },
+  ...seriesList.value.map(s => ({ label: s.name, value: s.slug })),
+  { label: t('events.filterSeriesNone'), value: 'none' }
+])
 
 const counts = computed(() => ({
   all: events.value.length,
@@ -37,6 +45,8 @@ const visible = computed(() => {
     case 'completed': list = list.filter(e => e.status === 'completed'); break
     case 'cancelled': list = list.filter(e => e.status === 'cancelled'); break
   }
+  if (seriesFilter.value === 'none') list = list.filter(e => !e.series)
+  else if (seriesFilter.value !== 'all') list = list.filter(e => e.series === seriesFilter.value)
   const q = search.value.trim().toLowerCase()
   if (q) list = list.filter(e => `${e.title} ${e.venue} ${e.city}`.toLowerCase().includes(q))
   return list
@@ -83,6 +93,12 @@ const wizardSteps = computed(() => [
             v-model="status"
             :items="statusItems"
             class="w-44"
+          />
+          <USelect
+            v-model="seriesFilter"
+            :items="seriesFilterItems"
+            icon="i-lucide-layers"
+            class="w-56"
           />
         </template>
         <template #right>
